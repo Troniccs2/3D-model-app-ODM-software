@@ -9,7 +9,8 @@ if "%INPUT_FOLDER_PATH%"=="" (
     exit /b 1
 )
 
-echo Starting ODM process...
+echo Starting ODM for folder: %INPUT_FOLDER_PATH%
+echo.
 
 docker run --rm -v "%INPUT_FOLDER_PATH%":/data opendronemap/odm /data
 

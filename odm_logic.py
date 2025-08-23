@@ -4,9 +4,8 @@ import trimesh
 from PyQt5.QtCore import QThread, pyqtSignal
 
 class ODMProcessor(QThread):
-    # Signal emitted on success, passing the path to the final GLB file.
+    progress_updated = pyqtSignal(int)
     processFinished = pyqtSignal(str)
-    # Signal emitted on error, passing an error message.
     processError = pyqtSignal(str)
 
     def __init__(self, image_folder_path, parent=None):
@@ -15,18 +14,16 @@ class ODMProcessor(QThread):
 
     def run(self):
         try:
-            # Step 1: Run the ODM process and wait for it to finish.
             self.run_bat_file()
             
-            # Step 2: Find the OBJ file created by ODM.
             output_obj_path = self.find_odm_output()
             
             if output_obj_path:
-                # Step 3: Convert the OBJ to GLB.
+                self.progress_updated.emit(90)
                 glb_path = self.convert_obj_to_glb(output_obj_path)
                 
                 if glb_path:
-                    # Emit success signal with the path to the new GLB.
+                    self.progress_updated.emit(100)
                     self.processFinished.emit(glb_path)
                 else:
                     self.processError.emit("Failed to convert OBJ to GLB.")
@@ -41,26 +38,59 @@ class ODMProcessor(QThread):
             self.processError.emit(f"An unexpected error occurred during processing: {e}")
 
     def run_bat_file(self):
-        """Executes the .bat file and waits for it to finish."""
+        """Executes the .bat file and reads its output for progress updates."""
         script_dir = os.path.dirname(os.path.abspath(__file__))
         bat_file_path = os.path.join(script_dir, "assets", "run_odm.bat") 
         
         print(f"Starting ODM process via BAT file: {bat_file_path}")
         print(f"Image folder path: {self.image_folder_path}")
 
-        subprocess.run([bat_file_path, self.image_folder_path], check=True)
+        proc = subprocess.Popen([bat_file_path, self.image_folder_path], 
+                                stdout=subprocess.PIPE, 
+                                stderr=subprocess.STDOUT, 
+                                text=True,
+                                bufsize=1)
+        
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            
+            print(line.strip())
+
+            # Update progress based on specific log messages
+            if "Running openmvg stage" in line:
+                self.progress_updated.emit(10)
+            elif "Running opensfm stage" in line:
+                self.progress_updated.emit(25)
+            elif "Running odm_meshing" in line:
+                self.progress_updated.emit(50)
+            elif "Running odm_texturing" in line:
+                self.progress_updated.emit(75)
+
+        proc.wait()
+        
+        if proc.returncode != 0:
+            raise subprocess.CalledProcessError(proc.returncode, proc.args)
 
     def find_odm_output(self):
         """Finds the ODM output .obj file within the image folder."""
-        for root, dirs, files in os.walk(self.image_folder_path):
-            for file in files:
+        # Correct subdirectory name based on your finding
+        odm_model_dir = os.path.join(self.image_folder_path, 'odm_texturing')
+        
+        if os.path.exists(odm_model_dir) and os.path.isdir(odm_model_dir):
+            for file in os.listdir(odm_model_dir):
                 if file.endswith('.obj') and 'odm_textured_model_geo' in file:
-                    print(f"Found OBJ file: {os.path.join(root, file)}")
-                    return os.path.join(root, file)
+                    obj_path = os.path.join(odm_model_dir, file)
+                    print(f"Found OBJ file: {obj_path}")
+                    return obj_path
+        
+        print(f"ODM output directory not found or no OBJ file in: {odm_model_dir}")
         return None
 
     def convert_obj_to_glb(self, obj_path):
         """Converts an OBJ file to a GLB file using Trimesh."""
+        # Define the GLB path to be in the same directory as the OBJ
         glb_path = obj_path.replace('.obj', '.glb')
         
         try:
