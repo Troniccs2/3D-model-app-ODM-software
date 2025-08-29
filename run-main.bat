@@ -29,10 +29,30 @@ exit /b 1
 
 :found
 echo Using Python at: !PYTHON!
+
+REM --- Create and activate a virtual environment ---
+"!PYTHON!" -m venv venv
+if not exist "venv\Scripts\activate.bat" (
+    echo Virtual environment could not be created.
+    pause
+    exit /b 1
+)
+call "venv\Scripts\activate.bat"
+
+echo Virtual environment 'venv' has been activated.
+
+REM --- Run main script and install dependencies inside the venv ---
 "!PYTHON!" "%~dp0main.py"
 pause
 echo off
+
+echo Upgrading pip...
 python -m pip install --upgrade pip
+
+echo Installing requirements from requirments.txt...
 python -m pip install -r requirments.txt
+
+echo Installing PyQt5, trimesh, pyvista, and pyvistaqt...
 python -m pip install PyQt5 trimesh pyvista pyvistaqt
+
 pause
