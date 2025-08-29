@@ -52,7 +52,7 @@ class MainWindow(QMainWindow):
         self.clear_current_page()
         self.saved_models_page = SavedModelsPage()
         self.saved_models_page.btn_home.clicked.connect(self.show_home_page)
-        self.saved_models_page.btn_back_to_viewer.clicked.connect(self.show_viewer_page)
+        
         self.stacked_widget.addWidget(self.saved_models_page)
         self.stacked_widget.setCurrentWidget(self.saved_models_page)
         self.saved_models_page.refresh_model_blocks()
