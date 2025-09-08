@@ -11,7 +11,6 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, pyqtSignal
 
 class SavedModelsPage(QWidget):
-    goto_home_signal = pyqtSignal()
     
     def __init__(self, parent=None, db_manager=None, user_id=None):
         super().__init__(parent)
@@ -24,11 +23,7 @@ class SavedModelsPage(QWidget):
         list_control_layout = QVBoxLayout()
         list_control_layout.setAlignment(Qt.AlignTop)
 
-        nav_layout = QHBoxLayout()
-        self.btn_home = QPushButton("Home")
-        self.btn_home.clicked.connect(self.goto_home_signal.emit)
-        nav_layout.addWidget(self.btn_home)
-        list_control_layout.addLayout(nav_layout)
+        # Removed the navigation buttons since they are now in the NavBar
         
         self.header_label = QLabel("Your Saved 3D Models")
         list_control_layout.addWidget(self.header_label)

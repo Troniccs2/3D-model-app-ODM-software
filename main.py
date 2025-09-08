@@ -1,13 +1,83 @@
 import sys
 import os
-from PyQt5.QtWidgets import QApplication, QMainWindow, QStackedWidget, QMessageBox
-from PyQt5.QtCore import Qt, QTimer, QCoreApplication
+from PyQt5.QtWidgets import (
+    QApplication, QMainWindow, QStackedWidget, QMessageBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QMenu, QAction
+)
+from PyQt5.QtCore import Qt, QTimer, QCoreApplication, pyqtSignal
 
 from db_manager import DBManager
 from pages import WelcomePage, LoginPage, SignupPage
 from home_page.home import HomePage
 from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
+
+class NavBar(QWidget):
+    home_clicked = pyqtSignal()
+    viewer_clicked = pyqtSignal()
+    saved_models_clicked = pyqtSignal()
+    
+    def __init__(self, parent=None, username="User"):
+        super().__init__(parent)
+        self.username = username
+        self.setFixedHeight(50)
+        self.setStyleSheet("background-color: rgb(30, 45, 65);")
+        
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 0, 10, 0)
+        layout.setSpacing(15)
+
+        # Main Nav Buttons
+        btn_home = QPushButton("Home")
+        btn_viewer = QPushButton("Viewer")
+        btn_saved = QPushButton("Saved Models")
+        
+        btn_home.setFixedWidth(120)
+        btn_viewer.setFixedWidth(120)
+        btn_saved.setFixedWidth(120)
+        
+        btn_home.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
+        btn_viewer.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
+        btn_saved.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
+
+        btn_home.clicked.connect(self.home_clicked.emit)
+        btn_viewer.clicked.connect(self.viewer_clicked.emit)
+        btn_saved.clicked.connect(self.saved_models_clicked.emit)
+        
+        layout.addWidget(btn_home)
+        layout.addWidget(btn_viewer)
+        layout.addWidget(btn_saved)
+        layout.addStretch()
+
+        # Profile Button with Dropdown
+        self.profile_button = QPushButton(self.username)
+        self.profile_button.setFixedWidth(150)
+        self.profile_button.setStyleSheet("background-color: transparent; color: white; border: 1px solid white; padding: 8px;")
+        
+        self.profile_menu = QMenu(self)
+        self.profile_menu.setStyleSheet("""
+            QMenu {
+                background-color: rgb(40, 55, 75);
+                color: white;
+                border: 1px solid gray;
+            }
+            QMenu::item {
+                padding: 5px 20px;
+            }
+            QMenu::item:selected {
+                background-color: rgb(0, 120, 215);
+            }
+        """)
+
+        self.account_action = QAction("My Account", self)
+        self.logout_action = QAction("Logout", self)
+
+        self.profile_menu.addAction(self.account_action)
+        self.profile_menu.addAction(self.logout_action)
+
+        self.profile_button.setMenu(self.profile_menu)
+        
+        layout.addWidget(self.profile_button)
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -17,9 +87,19 @@ class MainWindow(QMainWindow):
         self.setStyleSheet("background-color: rgb(15, 25, 45);")
         
         self.user_id = None
+        self.user_username = "User"
 
+        # Main application layout
+        self.main_layout = QVBoxLayout()
+        self.central_widget = QWidget()
+        self.central_widget.setLayout(self.main_layout)
+        self.setCentralWidget(self.central_widget)
+
+        # Nav Bar (will be added to the layout after login)
+        self.nav_bar = None
+        
         self.stacked_widget = QStackedWidget()
-        self.setCentralWidget(self.stacked_widget)
+        self.main_layout.addWidget(self.stacked_widget)
         
         try:
             self.db_manager = DBManager()
@@ -52,35 +132,51 @@ class MainWindow(QMainWindow):
         self.go_to_welcome()
 
     def go_to_welcome(self):
+        if self.nav_bar:
+            self.nav_bar.hide()
         self.stacked_widget.setCurrentWidget(self.welcome_page)
 
     def go_to_login(self):
+        if self.nav_bar:
+            self.nav_bar.hide()
         self.stacked_widget.setCurrentWidget(self.login_page)
 
     def go_to_signup(self):
+        if self.nav_bar:
+            self.nav_bar.hide()
         self.stacked_widget.setCurrentWidget(self.signup_page)
 
     def go_to_home(self, user_id):
         self.user_id = user_id
-        
+        user_data = self.db_manager.get_user_by_id(user_id) # You'll need to add this method to db_manager.py
+        if user_data:
+            self.user_username = user_data.get('username', 'User')
+
+        if not self.nav_bar:
+            self.nav_bar = NavBar(self, username=self.user_username)
+            self.main_layout.insertWidget(0, self.nav_bar) # Insert at the top
+            self.nav_bar.home_clicked.connect(self.go_to_home_page)
+            self.nav_bar.viewer_clicked.connect(self.go_to_viewer)
+            self.nav_bar.saved_models_clicked.connect(self.go_to_saved_models)
+            self.nav_bar.profile_menu.aboutToShow.connect(self.update_profile_menu)
+            self.nav_bar.logout_action.triggered.connect(self.logout)
+
         if not self.home_page:
             self.home_page = HomePage(self)
             self.stacked_widget.addWidget(self.home_page)
-            self.home_page.goto_login_signal.connect(self.go_to_login)
-            self.home_page.goto_viewer_signal.connect(self.go_to_viewer)
-            self.home_page.goto_saved_models_signal.connect(self.go_to_saved_models)
 
         if not self.viewer_page:
             self.viewer_page = GLBViewerApp(self, db_manager=self.db_manager, user_id=self.user_id)
             self.stacked_widget.addWidget(self.viewer_page)
-            self.viewer_page.goto_home_signal.connect(self.go_to_home_from_viewer)
-            self.viewer_page.goto_saved_models_signal.connect(self.go_to_saved_models)
 
         if not self.saved_models_page:
             self.saved_models_page = SavedModelsPage(self, db_manager=self.db_manager, user_id=self.user_id)
             self.stacked_widget.addWidget(self.saved_models_page)
-            self.saved_models_page.goto_home_signal.connect(self.go_to_home_from_viewer)
-            
+
+        self.nav_bar.show()
+        self.stacked_widget.setCurrentWidget(self.home_page)
+
+    def go_to_home_page(self):
         self.stacked_widget.setCurrentWidget(self.home_page)
 
     def go_to_viewer(self):
@@ -88,9 +184,17 @@ class MainWindow(QMainWindow):
 
     def go_to_saved_models(self):
         self.stacked_widget.setCurrentWidget(self.saved_models_page)
-    
-    def go_to_home_from_viewer(self):
-        self.stacked_widget.setCurrentWidget(self.home_page)
+
+    def update_profile_menu(self):
+        # Update profile button text if needed
+        self.nav_bar.profile_button.setText(self.user_username)
+
+    def logout(self):
+        self.user_id = None
+        self.user_username = "User"
+        if self.nav_bar:
+            self.nav_bar.hide()
+        self.go_to_login()
 
     def closeEvent(self, event):
         if self.db_manager:

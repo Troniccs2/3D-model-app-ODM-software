@@ -96,6 +96,21 @@ class DBManager:
             }
         return None
 
+    def get_user_by_id(self, user_id):
+        self.cursor.execute('''
+            SELECT Id, Username, PasswordHash, InsurerId FROM Users
+            WHERE Id = ?;
+        ''', (user_id,))
+        user_record = self.cursor.fetchone()
+        if user_record:
+            return {
+                "id": user_record[0],
+                "username": user_record[1],
+                "password_hash": user_record[2],
+                "insurer_id": user_record[3]
+            }
+        return None
+
     def save_glb_file(self, user_id, name, glb_data):
         try:
             creation_date = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
