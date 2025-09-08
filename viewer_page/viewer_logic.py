@@ -11,9 +11,9 @@ from PyQt5.QtWidgets import (
     QFileDialog, QPushButton, QLabel, QLineEdit,
     QMessageBox, QProgressBar, QInputDialog
 )
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 
-from odm_logic import ODMProcessor
+from odm.odm_logic import ODMProcessor
 
 # --- Configuration ---
 TARGET_GLB_FILENAME = 'odm_textured_model_geo.glb'
@@ -22,6 +22,9 @@ SAVED_MODELS_FOLDER = os.path.join(DEFAULT_START_FOLDER, "saved_models")
 
 # --- Main Viewer Application ---
 class GLBViewerApp(QWidget):
+    goto_home_signal = pyqtSignal()
+    goto_saved_models_signal = pyqtSignal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.main_layout = QVBoxLayout(self)
@@ -29,6 +32,10 @@ class GLBViewerApp(QWidget):
         nav_layout = QHBoxLayout()
         self.btn_home = QPushButton("Home")
         self.open_saved_models_button = QPushButton("Open Saved Models")
+        
+        self.btn_home.clicked.connect(self.goto_home_signal.emit)
+        self.open_saved_models_button.clicked.connect(self.goto_saved_models_signal.emit)
+        
         nav_layout.addWidget(self.btn_home)
         nav_layout.addWidget(self.open_saved_models_button)
         self.main_layout.addLayout(nav_layout)
@@ -206,6 +213,7 @@ class GLBViewerApp(QWidget):
             self.save_button.setEnabled(True)
         except Exception as e:
             self.save_button.setEnabled(False)
+            print(f"Error loading model: {e}")
 
     def save_displayed_model_dialog(self):
         if not self.selected_glb_folder:
@@ -230,7 +238,7 @@ class GLBViewerApp(QWidget):
                 QMessageBox.information(self, "Success", f"Model successfully saved to:\n{destination_path}")
             except Exception as e:
                 QMessageBox.critical(self, "Save Error", f"Failed to save the model.\nError: {e}")
-
+                
     def set_front_view(self):
         self.viewer.camera_position = 'xy'
         self.viewer.reset_camera()

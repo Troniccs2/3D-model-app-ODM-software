@@ -1,76 +1,89 @@
 import sys
 import os
-from PyQt5.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget, QVBoxLayout, QLabel, QPushButton
-from PyQt5.QtCore import Qt
-from viewer_logic import GLBViewerApp
-from saved_models_logic import SavedModelsPage
+from PyQt5.QtWidgets import QApplication, QMainWindow, QStackedWidget, QMessageBox
+from PyQt5.QtCore import Qt, QTimer
 
-# Placeholder for the future Home Page
-class PlaceholderHomePage(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.layout = QVBoxLayout(self)
-        self.label = QLabel("Placeholder for Home Page")
-        self.label.setAlignment(Qt.AlignCenter)
-        self.layout.addWidget(self.label)
-        
-        self.btn_open_viewer = QPushButton("Open Main Viewer")
-        self.btn_open_saved = QPushButton("Open Saved Models")
-        
-        self.layout.addWidget(self.btn_open_viewer)
-        self.layout.addWidget(self.btn_open_saved)
+from db_manager import DBManager
+from pages import WelcomePage, LoginPage, SignupPage
+from home_page.home import HomePage
+from viewer_page.viewer_logic import GLBViewerApp
+from saved_models_page.saved_models_logic import SavedModelsPage
 
-# Main application window
 class MainWindow(QMainWindow):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("3D Model Viewer")
-        self.setGeometry(100, 100, 1200, 800)
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("accidentsScene3DModeler")
+        self.setGeometry(100, 100, 1000, 800)
+        self.setStyleSheet("background-color: rgb(15, 25, 45);")
 
         self.stacked_widget = QStackedWidget()
         self.setCentralWidget(self.stacked_widget)
         
-        self.show_home_page()
-
-    def show_home_page(self):
-        self.clear_current_page()
-        self.home_page = PlaceholderHomePage()
-        self.home_page.btn_open_viewer.clicked.connect(self.show_viewer_page)
-        self.home_page.btn_open_saved.clicked.connect(self.show_saved_models_page)
+        try:
+            self.db_manager = DBManager()
+        except Exception as e:
+            QMessageBox.critical(self, "Database Connection Error", 
+                                 f"Failed to connect to the database.\n\nError: {e}")
+            sys.exit(1)
+            
+        self.welcome_page = WelcomePage(self)
+        self.login_page = LoginPage(self, self.db_manager)
+        self.signup_page = SignupPage(self, self.db_manager)
+        self.home_page = HomePage(self)
+        self.viewer_page = GLBViewerApp(self)
+        self.saved_models_page = SavedModelsPage(self)
+        
+        self.stacked_widget.addWidget(self.welcome_page)
+        self.stacked_widget.addWidget(self.login_page)
+        self.stacked_widget.addWidget(self.signup_page)
         self.stacked_widget.addWidget(self.home_page)
-        self.stacked_widget.setCurrentWidget(self.home_page)
-
-    def show_viewer_page(self):
-        self.clear_current_page()
-        self.viewer_page = GLBViewerApp()
-        self.viewer_page.btn_home.clicked.connect(self.show_home_page)
-        self.viewer_page.open_saved_models_button.clicked.connect(self.show_saved_models_page)
         self.stacked_widget.addWidget(self.viewer_page)
+        self.stacked_widget.addWidget(self.saved_models_page)
+        
+        # Connect signals for navigation between pages
+        self.welcome_page.goto_login_signal.connect(self.go_to_login)
+        self.welcome_page.goto_signup_signal.connect(self.go_to_signup)
+        
+        self.login_page.goto_signup_signal.connect(self.go_to_signup)
+        self.login_page.goto_home_signal.connect(self.go_to_home)
+        
+        self.signup_page.goto_login_signal.connect(self.go_to_login)
+        
+        self.home_page.goto_login_signal.connect(self.go_to_login)
+        self.home_page.goto_viewer_signal.connect(self.go_to_viewer)
+        self.home_page.goto_saved_models_signal.connect(self.go_to_saved_models)
+
+        # Connect the signals from the viewer page to the main window's navigation methods
+        self.viewer_page.goto_home_signal.connect(self.go_to_home)
+        self.viewer_page.goto_saved_models_signal.connect(self.go_to_saved_models)
+
+        self.go_to_welcome()
+
+    def go_to_welcome(self):
+        self.stacked_widget.setCurrentWidget(self.welcome_page)
+
+    def go_to_login(self):
+        self.stacked_widget.setCurrentWidget(self.login_page)
+
+    def go_to_signup(self):
+        self.stacked_widget.setCurrentWidget(self.signup_page)
+
+    def go_to_home(self):
+        self.stacked_widget.setCurrentWidget(self.home_page)
+    
+    def go_to_viewer(self):
         self.stacked_widget.setCurrentWidget(self.viewer_page)
 
-    def show_saved_models_page(self):
-        self.clear_current_page()
-        self.saved_models_page = SavedModelsPage()
-        self.saved_models_page.btn_home.clicked.connect(self.show_home_page)
-        
-        self.stacked_widget.addWidget(self.saved_models_page)
+    def go_to_saved_models(self):
         self.stacked_widget.setCurrentWidget(self.saved_models_page)
-        self.saved_models_page.refresh_model_blocks()
-
-    def clear_current_page(self):
-        if self.stacked_widget.count() > 0:
-            current_page = self.stacked_widget.currentWidget()
-            if hasattr(current_page, 'viewer') and current_page.viewer is not None:
-                current_page.viewer.close()
-            self.stacked_widget.removeWidget(current_page)
-            current_page.deleteLater()
+    
+    def closeEvent(self, event):
+        if self.db_manager:
+            self.db_manager.close()
+        event.accept()
 
 if __name__ == '__main__':
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    
     app = QApplication(sys.argv)
-    
-    main_window = MainWindow()
-    main_window.show()
-    
+    window = MainWindow()
+    window.show()
     sys.exit(app.exec_())
