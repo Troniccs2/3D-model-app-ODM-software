@@ -74,7 +74,8 @@ class WelcomePage(QWidget):
 
 class LoginPage(QWidget):
     goto_signup_signal = pyqtSignal()
-    goto_home_signal = pyqtSignal()
+    # Updated signal to pass the user_id
+    goto_home_signal = pyqtSignal(int)
 
     def __init__(self, parent=None, db_manager=None):
         super().__init__(parent)
@@ -163,12 +164,14 @@ class LoginPage(QWidget):
         
         if user_data and bcrypt.checkpw(password.encode('utf-8'), user_data['password_hash'].encode('utf-8')):
             QMessageBox.information(self, "Login Successful", "Login successful! Redirecting...")
-            QTimer.singleShot(1500, self.goto_home_signal.emit)
+            QTimer.singleShot(1500, lambda: self.goto_home_signal.emit(user_data['id']))
         else:
             QMessageBox.warning(self, "Login Error", "Invalid email or password.")
 
 class SignupPage(QWidget):
     goto_login_signal = pyqtSignal()
+    # Add the new signal that passes the user ID
+    signup_successful_signal = pyqtSignal(int)
     
     def __init__(self, parent=None, db_manager=None):
         super().__init__(parent)
@@ -296,7 +299,12 @@ class SignupPage(QWidget):
         insurer_id = 1
 
         if self.db_manager.create_user(email, hashed_password, insurer_id):
-            QMessageBox.information(self, "Signup Successful", "Account created successfully! You can now log in.")
-            QTimer.singleShot(2000, self.goto_login_signal.emit)
+            QMessageBox.information(self, "Signup Successful", "Account created successfully!")
+            
+            user_data = self.db_manager.get_user(email)
+            if user_data:
+                QTimer.singleShot(2000, lambda: self.signup_successful_signal.emit(user_data['id']))
+            else:
+                QMessageBox.warning(self, "Signup Failed", "User created, but could not retrieve ID.")
         else:
-            QMessageBox.warning(self, "Signup Failed", "Could not create account. The email may already be in use or another error occurred.")
+            QMessageBox.warning(self, "Signup Failed", "Could not create account. The email may already be in use.")

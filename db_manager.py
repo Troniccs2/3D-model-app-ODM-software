@@ -1,6 +1,7 @@
 import sqlite3
 import bcrypt
 import os
+import datetime
 
 class DBManager:
     def __init__(self, db_name='app.db'):
@@ -17,10 +18,9 @@ class DBManager:
             print("Database connection successful.")
         except sqlite3.Error as e:
             print(f"Database connection failed: {e}")
-            raise # Re-raise the exception to be caught in main.py
+            raise
 
     def setup_database(self):
-        # Create Insurers table
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS Insurers (
                 Id INTEGER PRIMARY KEY,
@@ -30,7 +30,6 @@ class DBManager:
             );
         ''')
 
-        # Create Users table
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS Users (
                 Id INTEGER PRIMARY KEY,
@@ -42,7 +41,6 @@ class DBManager:
             );
         ''')
 
-        # Create GLB files table
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS GlbFiles (
                 Id INTEGER PRIMARY KEY,
@@ -55,7 +53,6 @@ class DBManager:
             );
         ''')
         
-        # Insert a default insurer for testing if it doesn't exist
         self.cursor.execute("SELECT COUNT(*) FROM Insurers")
         if self.cursor.fetchone()[0] == 0:
             default_password_hash = bcrypt.hashpw(b'password123', bcrypt.gensalt()).decode('utf-8')
@@ -97,4 +94,34 @@ class DBManager:
                 "password_hash": user_record[2],
                 "insurer_id": user_record[3]
             }
+        return None
+
+    def save_glb_file(self, user_id, name, glb_data):
+        try:
+            creation_date = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            self.cursor.execute('''
+                INSERT INTO GlbFiles (Name, GlbFile, CreationDate, UserId)
+                VALUES (?, ?, ?, ?);
+            ''', (name, sqlite3.Binary(glb_data), creation_date, user_id))
+            self.conn.commit()
+            return True
+        except sqlite3.Error as e:
+            print(f"Error saving GLB file to database: {e}")
+            return False
+
+    def get_user_glb_files(self, user_id):
+        self.cursor.execute('''
+            SELECT Id, Name, CreationDate FROM GlbFiles
+            WHERE UserId = ? AND IsDeleted = 0;
+        ''', (user_id,))
+        return self.cursor.fetchall()
+
+    def get_glb_file_data(self, file_id):
+        self.cursor.execute('''
+            SELECT GlbFile FROM GlbFiles
+            WHERE Id = ? AND IsDeleted = 0;
+        ''', (file_id,))
+        result = self.cursor.fetchone()
+        if result:
+            return result[0]
         return None

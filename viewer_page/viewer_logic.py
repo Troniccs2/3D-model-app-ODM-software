@@ -5,6 +5,7 @@ import pyvista as pv
 from pyvistaqt import QtInteractor
 import numpy as np
 import shutil
+import io
 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
@@ -15,18 +16,17 @@ from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 
 from odm.odm_logic import ODMProcessor
 
-# --- Configuration ---
 TARGET_GLB_FILENAME = 'odm_textured_model_geo.glb'
 DEFAULT_START_FOLDER = os.path.dirname(os.path.abspath(__file__))
-SAVED_MODELS_FOLDER = os.path.join(DEFAULT_START_FOLDER, "saved_models")
 
-# --- Main Viewer Application ---
 class GLBViewerApp(QWidget):
     goto_home_signal = pyqtSignal()
     goto_saved_models_signal = pyqtSignal()
-
-    def __init__(self, parent=None):
+    
+    def __init__(self, parent=None, db_manager=None, user_id=None):
         super().__init__(parent)
+        self.db_manager = db_manager
+        self.user_id = user_id
         self.main_layout = QVBoxLayout(self)
 
         nav_layout = QHBoxLayout()
@@ -136,7 +136,7 @@ class GLBViewerApp(QWidget):
         
         self.selected_glb_folder = os.path.dirname(os.path.dirname(glb_path))
         self.glb_folder_path_display.setText(self.selected_glb_folder)
-        self.load_model(glb_path)
+        self.load_model_from_file(glb_path)
         
         self.odm_process_button.setEnabled(True)
         self.select_images_folder_button.setEnabled(True)
@@ -180,9 +180,9 @@ class GLBViewerApp(QWidget):
             return
         
         model_path = os.path.join(self.selected_glb_folder, 'odm_texturing', TARGET_GLB_FILENAME)
-        self.load_model(model_path)
+        self.load_model_from_file(model_path)
 
-    def load_model(self, model_path):
+    def load_model_from_file(self, model_path):
         if not os.path.exists(model_path):
             print(f"Error: The target model file '{model_path}' was not found.")
             self.viewer.clear()
@@ -221,23 +221,27 @@ class GLBViewerApp(QWidget):
             return
 
         source_path = os.path.join(self.selected_glb_folder, 'odm_texturing', TARGET_GLB_FILENAME)
-        if not os.path.exists(SAVED_MODELS_FOLDER):
-            os.makedirs(SAVED_MODELS_FOLDER)
-
+        
         text, ok = QInputDialog.getText(self, 'Save Model', 'Enter a name for the model:')
         if ok and text:
-            filename = "".join([c for c in text if c.isalnum() or c in (' ', '_')]).rstrip()
-            if not filename:
+            model_name = "".join([c for c in text if c.isalnum() or c in (' ', '_')]).rstrip()
+            if not model_name:
                 QMessageBox.warning(self, "Invalid Name", "The name cannot be empty or contain only special characters.")
                 return
 
-            destination_path = os.path.join(SAVED_MODELS_FOLDER, f"{filename}.glb")
-            
-            try:
-                shutil.copyfile(source_path, destination_path)
-                QMessageBox.information(self, "Success", f"Model successfully saved to:\n{destination_path}")
-            except Exception as e:
-                QMessageBox.critical(self, "Save Error", f"Failed to save the model.\nError: {e}")
+            if self.db_manager and self.user_id:
+                try:
+                    with open(source_path, 'rb') as f:
+                        model_data = f.read()
+
+                    if self.db_manager.save_glb_file(self.user_id, model_name, model_data):
+                        QMessageBox.information(self, "Success", f"Model '{model_name}' successfully saved to the database!")
+                    else:
+                        QMessageBox.critical(self, "Save Error", "Failed to save the model to the database.")
+                except Exception as e:
+                    QMessageBox.critical(self, "Save Error", f"Failed to read the model file.\nError: {e}")
+            else:
+                QMessageBox.critical(self, "Error", "Database connection or user ID is missing. Cannot save model.")
                 
     def set_front_view(self):
         self.viewer.camera_position = 'xy'
