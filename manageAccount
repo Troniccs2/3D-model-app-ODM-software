@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Account</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #fff;
+      color: #333;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 30px;
+      border-bottom: 1px solid #eee;
+    }
+
+    header nav a {
+      margin-right: 20px;
+      text-decoration: none;
+      color: #333;
+      font-weight: 500;
+    }
+
+    .profile-menu {
+      position: relative;
+      display: inline-block;
+    }
+
+    .profile-menu img {
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .dropdown {
+      display: none;
+      position: absolute;
+      right: 0;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      min-width: 180px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      z-index: 10;
+    }
+
+    .dropdown a {
+      display: block;
+      padding: 10px;
+      color: #333;
+      text-decoration: none;
+    }
+
+    .dropdown a:hover {
+      background: #f5f5f5;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+      border: 1px solid #eee;
+      border-radius: 10px;
+    }
+
+    .container h2 {
+      margin-bottom: 5px;
+    }
+
+    .container p {
+      color: #666;
+      margin-bottom: 20px;
+    }
+
+    .profile-photo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .profile-photo img {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+    }
+
+    .profile-photo button {
+      padding: 6px 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #f5f5f5;
+      cursor: pointer;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 15px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-danger {
+      background: #e74c3c;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: #3498db;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .modal-content {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      width: 400px;
+      max-width: 90%;
+      position: relative;
+    }
+
+    .modal-content h3 {
+      margin-top: 0;
+    }
+
+    .modal-content button {
+      margin-top: 15px;
+    }
+
+    .close {
+      position: absolute;
+      top: 10px; right: 15px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      padding: 20px 40px;
+      border-top: 1px solid #eee;
+      margin-top: 50px;
+      font-size: 14px;
+      color: #555;
+    }
+
+    footer div a {
+      margin-left: 15px;
+      text-decoration: none;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <nav>
+      <a href="#">Home</a>
+    </nav>
+    <div class="profile-menu">
+      <img src="https://via.placeholder.com/35" id="profileIcon">
+      <div class="dropdown" id="dropdownMenu">
+        <a href="#">Profile</a>
+        <a href="#">Manage Account</a>
+        <a href="#">Dark/Light Mode</a>
+        <a href="#">Log Out</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <h2>Manage Account</h2>
+    <p>Update your personal information or manage your account status.</p>
+
+    <div class="profile-photo">
+      <img src="https://via.placeholder.com/70">
+      <button>Change Photo</button>
+    </div>
+
+    <label>Name</label>
+    <input type="text" value="Jane Doe">
+
+    <label>Email</label>
+    <input type="email" value="jane.doe@example.com">
+
+    <label>Phone Number</label>
+    <input type="text" value="(555) 123-4567">
+
+    <label>ID Number</label>
+    <input type="text" value="JD-7890123">
+
+    <div class="buttons">
+      <button class="btn-danger" id="deleteBtn">Delete Account</button>
+      <button class="btn-primary">Save Changes</button>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="deleteModal">
+    <div class="modal-content">
+      <span class="close" id="closeModal">&times;</span>
+      <h3>Confirm Account Deletion</h3>
+      <p>Are you sure you want to delete your account associated with <b>jane.doe@example.com</b>? This action cannot be undone.</p>
+      <div class="buttons">
+        <button onclick="closeModal()">Cancel</button>
+        <button class="btn-danger">Delete Account Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>
+      <a href="#">Resources</a>
+      <a href="#">Legal</a>
+      <a href="#">Contact Us</a>
+    </div>
+    <div>
+      <a href="#">🌐</a>
+      <a href="#">🐦</a>
+      <a href="#">💼</a>
+      <a href="#">📷</a>
+    </div>
+  </footer>
+
+  <script>
+    const profileIcon = document.getElementById('profileIcon');
+    const dropdownMenu = document.getElementById('dropdownMenu');
+    const deleteBtn = document.getElementById('deleteBtn');
+    const deleteModal = document.getElementById('deleteModal');
+    const closeModalBtn = document.getElementById('closeModal');
+
+    profileIcon.addEventListener('click', () => {
+      dropdownMenu.style.display = dropdownMenu.style.display === 'block' ? 'none' : 'block';
+    });
+
+    deleteBtn.addEventListener('click', () => {
+      deleteModal.style.display = 'flex';
+    });
+
+    function closeModal() {
+      deleteModal.style.display = 'none';
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+
+    window.onclick = function(event) {
+      if (event.target == deleteModal) {
+        closeModal();
+      }
+    }
+  </script>
+</body>
+</html>
