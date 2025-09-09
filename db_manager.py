@@ -30,16 +30,36 @@ class DBManager:
             );
         ''')
 
+        # Updated the Users table to use Email instead of Username
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS Users (
                 Id INTEGER PRIMARY KEY,
-                Username TEXT NOT NULL UNIQUE,
+                Email TEXT NOT NULL UNIQUE,
                 PasswordHash TEXT NOT NULL,
                 InsurerId INTEGER NOT NULL,
+                IsAdmin INTEGER NOT NULL DEFAULT 0,  
                 IsDeleted INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (InsurerId) REFERENCES Insurers(Id)
             );
         ''')
+
+        # This will alter the table if the Email column doesn't exist
+        self.cursor.execute('''
+            PRAGMA table_info(Users);
+        ''')
+        columns = [column[1] for column in self.cursor.fetchall()]
+        if 'Email' not in columns:
+            self.cursor.execute('''
+                ALTER TABLE Users RENAME COLUMN Username TO Email;
+            ''')
+            self.conn.commit()
+            
+        # This will add the IsAdmin column if it doesn't exist
+        if 'IsAdmin' not in columns:
+            self.cursor.execute('''
+                ALTER TABLE Users ADD COLUMN IsAdmin INTEGER NOT NULL DEFAULT 0;
+            ''')
+            self.conn.commit()
 
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS GlbFiles (
@@ -68,48 +88,62 @@ class DBManager:
             self.conn.close()
             print("Database connection closed.")
 
-    def create_user(self, username, password_hash, insurer_id):
+    def create_user(self, email, password_hash, insurer_id):
         try:
             self.cursor.execute('''
-                INSERT INTO Users (Username, PasswordHash, InsurerId)
+                INSERT INTO Users (Email, PasswordHash, InsurerId)
                 VALUES (?, ?, ?);
-            ''', (username, password_hash, insurer_id))
+            ''', (email, password_hash, insurer_id))
             self.conn.commit()
             return True
         except sqlite3.IntegrityError:
-            print("Error: Username already exists.")
+            print("Error: Email already exists.")
             return False
 
-    def get_user(self, username):
+    def get_user(self, email):
         self.cursor.execute('''
-            SELECT Id, Username, PasswordHash, InsurerId FROM Users
-            WHERE Username = ?;
-        ''', (username,))
+            SELECT Id, Email, PasswordHash, InsurerId, IsAdmin FROM Users
+            WHERE Email = ?;
+        ''', (email,))
         user_record = self.cursor.fetchone()
         
         if user_record:
             return {
                 "id": user_record[0],
-                "username": user_record[1],
+                "email": user_record[1],
                 "password_hash": user_record[2],
-                "insurer_id": user_record[3]
+                "insurer_id": user_record[3],
+                "is_admin": bool(user_record[4]) 
             }
         return None
 
     def get_user_by_id(self, user_id):
         self.cursor.execute('''
-            SELECT Id, Username, PasswordHash, InsurerId FROM Users
+            SELECT Id, Email, PasswordHash, InsurerId, IsAdmin FROM Users
             WHERE Id = ?;
         ''', (user_id,))
         user_record = self.cursor.fetchone()
         if user_record:
             return {
                 "id": user_record[0],
-                "username": user_record[1],
+                "email": user_record[1],
                 "password_hash": user_record[2],
-                "insurer_id": user_record[3]
+                "insurer_id": user_record[3],
+                "is_admin": bool(user_record[4])
             }
         return None
+
+    def set_user_admin_status(self, user_id, is_admin):
+        """Sets or revokes admin status for a user."""
+        try:
+            self.cursor.execute('''
+                UPDATE Users SET IsAdmin = ? WHERE Id = ?;
+            ''', (1 if is_admin else 0, user_id))
+            self.conn.commit()
+            return True
+        except sqlite3.Error as e:
+            print(f"Error updating admin status: {e}")
+            return False
 
     def save_glb_file(self, user_id, name, glb_data):
         try:

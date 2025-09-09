@@ -1,25 +1,30 @@
 import sys
 import os
+import bcrypt
+
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QStackedWidget, QMessageBox,
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QMenu, QAction
 )
-from PyQt5.QtCore import Qt, QTimer, QCoreApplication, pyqtSignal
+from PyQt5.QtCore import Qt, QCoreApplication, pyqtSignal
 
 from db_manager import DBManager
 from pages import WelcomePage, LoginPage, SignupPage
 from home_page.home import HomePage
 from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
+from admin_page.admin_logic import AdminPage 
 
 class NavBar(QWidget):
     home_clicked = pyqtSignal()
     viewer_clicked = pyqtSignal()
     saved_models_clicked = pyqtSignal()
+    admin_clicked = pyqtSignal()
     
-    def __init__(self, parent=None, username="User"):
+    def __init__(self, parent=None, email="User", is_admin=False):
         super().__init__(parent)
-        self.username = username
+        self.email = email
+        self.is_admin = is_admin
         self.setFixedHeight(50)
         self.setStyleSheet("background-color: rgb(30, 45, 65);")
         
@@ -47,10 +52,19 @@ class NavBar(QWidget):
         layout.addWidget(btn_home)
         layout.addWidget(btn_viewer)
         layout.addWidget(btn_saved)
+
+        # Admin Button - only added if the user is an admin
+        if self.is_admin:
+            btn_admin = QPushButton("Admin")
+            btn_admin.setFixedWidth(120)
+            btn_admin.setStyleSheet("background-color: rgb(215, 120, 0); color: white; border: none; padding: 8px;")
+            btn_admin.clicked.connect(self.admin_clicked.emit)
+            layout.addWidget(btn_admin)
+            
         layout.addStretch()
 
         # Profile Button with Dropdown
-        self.profile_button = QPushButton(self.username)
+        self.profile_button = QPushButton(self.email)
         self.profile_button.setFixedWidth(150)
         self.profile_button.setStyleSheet("background-color: transparent; color: white; border: 1px solid white; padding: 8px;")
         
@@ -87,15 +101,14 @@ class MainWindow(QMainWindow):
         self.setStyleSheet("background-color: rgb(15, 25, 45);")
         
         self.user_id = None
-        self.user_username = "User"
+        self.user_email = "User"
+        self.is_admin = False
 
-        # Main application layout
         self.main_layout = QVBoxLayout()
         self.central_widget = QWidget()
         self.central_widget.setLayout(self.main_layout)
         self.setCentralWidget(self.central_widget)
 
-        # Nav Bar (will be added to the layout after login)
         self.nav_bar = None
         
         self.stacked_widget = QStackedWidget()
@@ -107,6 +120,20 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Database Connection Error", 
                                  f"Failed to connect to the database.\n\nError: {e}")
             sys.exit(1)
+        
+        # --- TEMPORARY ADMIN CREATION CODE (FIXED) ---
+        # This will create a user "admin@example.com" with a correctly hashed password
+        # and immediately set them as an admin.
+        # REMEMBER TO DELETE THIS BLOCK OF CODE AFTER RUNNING ONCE.
+        if not self.db_manager.get_user("admin@example.com"):
+            password_to_hash = "adminpass".encode('utf-8')
+            hashed_password = bcrypt.hashpw(password_to_hash, bcrypt.gensalt()).decode('utf-8')
+            self.db_manager.create_user("admin@example.com", hashed_password, 1)
+        
+        user_to_promote = self.db_manager.get_user("admin@example.com")
+        if user_to_promote and not user_to_promote['is_admin']:
+            self.db_manager.set_user_admin_status(user_to_promote['id'], True)
+        # --- END OF TEMPORARY CODE ---
             
         self.welcome_page = WelcomePage(self)
         self.login_page = LoginPage(self, self.db_manager)
@@ -115,6 +142,7 @@ class MainWindow(QMainWindow):
         self.home_page = None
         self.viewer_page = None
         self.saved_models_page = None
+        self.admin_page = None
         
         self.stacked_widget.addWidget(self.welcome_page)
         self.stacked_widget.addWidget(self.login_page)
@@ -126,8 +154,8 @@ class MainWindow(QMainWindow):
         self.login_page.goto_signup_signal.connect(self.go_to_signup)
         self.login_page.goto_home_signal.connect(self.go_to_home)
         
-        self.signup_page.goto_login_signal.connect(self.go_to_login)
-        self.signup_page.signup_successful_signal.connect(self.go_to_home)
+        # CORRECTED LINE: Connects the signup signal to the login page
+        self.signup_page.signup_successful_signal.connect(lambda: self.go_to_login())
         
         self.go_to_welcome()
 
@@ -148,18 +176,28 @@ class MainWindow(QMainWindow):
 
     def go_to_home(self, user_id):
         self.user_id = user_id
-        user_data = self.db_manager.get_user_by_id(user_id) # You'll need to add this method to db_manager.py
+        user_data = self.db_manager.get_user_by_id(user_id)
         if user_data:
-            self.user_username = user_data.get('username', 'User')
+            self.user_email = user_data.get('email', 'User')
+            self.is_admin = user_data.get('is_admin', False)
 
-        if not self.nav_bar:
-            self.nav_bar = NavBar(self, username=self.user_username)
-            self.main_layout.insertWidget(0, self.nav_bar) # Insert at the top
-            self.nav_bar.home_clicked.connect(self.go_to_home_page)
-            self.nav_bar.viewer_clicked.connect(self.go_to_viewer)
-            self.nav_bar.saved_models_clicked.connect(self.go_to_saved_models)
-            self.nav_bar.profile_menu.aboutToShow.connect(self.update_profile_menu)
-            self.nav_bar.logout_action.triggered.connect(self.logout)
+        # Remove the old navbar if it exists
+        if self.nav_bar:
+            self.main_layout.removeWidget(self.nav_bar)
+            self.nav_bar.deleteLater()
+            self.nav_bar = None
+
+        # Create a new navbar based on the current user's admin status
+        self.nav_bar = NavBar(self, email=self.user_email, is_admin=self.is_admin)
+        self.main_layout.insertWidget(0, self.nav_bar)
+        
+        # Connect signals for the new navbar
+        self.nav_bar.home_clicked.connect(self.go_to_home_page)
+        self.nav_bar.viewer_clicked.connect(self.go_to_viewer)
+        self.nav_bar.saved_models_clicked.connect(self.go_to_saved_models)
+        self.nav_bar.admin_clicked.connect(self.go_to_admin_page)
+        self.nav_bar.profile_menu.aboutToShow.connect(self.update_profile_menu)
+        self.nav_bar.logout_action.triggered.connect(self.logout)
 
         if not self.home_page:
             self.home_page = HomePage(self)
@@ -172,6 +210,10 @@ class MainWindow(QMainWindow):
         if not self.saved_models_page:
             self.saved_models_page = SavedModelsPage(self, db_manager=self.db_manager, user_id=self.user_id)
             self.stacked_widget.addWidget(self.saved_models_page)
+            
+        if self.is_admin and not self.admin_page:
+            self.admin_page = AdminPage(self, db_manager=self.db_manager)
+            self.stacked_widget.addWidget(self.admin_page)
 
         self.nav_bar.show()
         self.stacked_widget.setCurrentWidget(self.home_page)
@@ -184,14 +226,18 @@ class MainWindow(QMainWindow):
 
     def go_to_saved_models(self):
         self.stacked_widget.setCurrentWidget(self.saved_models_page)
+    
+    def go_to_admin_page(self):
+        if self.is_admin and self.admin_page:
+            self.stacked_widget.setCurrentWidget(self.admin_page)
 
     def update_profile_menu(self):
-        # Update profile button text if needed
-        self.nav_bar.profile_button.setText(self.user_username)
+        self.nav_bar.profile_button.setText(self.user_email)
 
     def logout(self):
         self.user_id = None
-        self.user_username = "User"
+        self.user_email = "User"
+        self.is_admin = False
         if self.nav_bar:
             self.nav_bar.hide()
         self.go_to_login()

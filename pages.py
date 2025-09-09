@@ -82,6 +82,7 @@ class LoginPage(QWidget):
         self.db_manager = db_manager
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
+        self.setStyleSheet("background-color: rgb(15, 25, 45); color: white;")
         
         title_label = QLabel("Welcome Back!")
         title_label.setFont(QFont("Arial", 48, QFont.Bold))
@@ -167,6 +168,14 @@ class LoginPage(QWidget):
             QTimer.singleShot(1500, lambda: self.goto_home_signal.emit(user_data['id']))
         else:
             QMessageBox.warning(self, "Login Error", "Invalid email or password.")
+            
+    def clear_fields(self):
+        """Clears the text from the email and password input fields."""
+        self.email_input.setText("")
+        self.password_input.setText("")
+
+    def goto_signup(self):
+        self.goto_signup_signal.emit()
 
 class SignupPage(QWidget):
     goto_login_signal = pyqtSignal()
@@ -178,6 +187,7 @@ class SignupPage(QWidget):
         self.db_manager = db_manager
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
+        self.setStyleSheet("background-color: rgb(15, 25, 45); color: white;")
         
         title_label = QLabel("Create Account")
         title_label.setFont(QFont("Arial", 48, QFont.Bold))
