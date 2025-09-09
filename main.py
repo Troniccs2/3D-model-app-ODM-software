@@ -15,6 +15,10 @@ from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
 from admin_page.admin_logic import AdminPage 
 
+# Corrected path for imports
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+
 class NavBar(QWidget):
     home_clicked = pyqtSignal()
     viewer_clicked = pyqtSignal()
@@ -32,7 +36,6 @@ class NavBar(QWidget):
         layout.setContentsMargins(10, 0, 10, 0)
         layout.setSpacing(15)
 
-        # Main Nav Buttons
         btn_home = QPushButton("Home")
         btn_viewer = QPushButton("Viewer")
         btn_saved = QPushButton("Saved Models")
@@ -53,7 +56,6 @@ class NavBar(QWidget):
         layout.addWidget(btn_viewer)
         layout.addWidget(btn_saved)
 
-        # Admin Button - only added if the user is an admin
         if self.is_admin:
             btn_admin = QPushButton("Admin")
             btn_admin.setFixedWidth(120)
@@ -63,7 +65,6 @@ class NavBar(QWidget):
             
         layout.addStretch()
 
-        # Profile Button with Dropdown
         self.profile_button = QPushButton(self.email)
         self.profile_button.setFixedWidth(150)
         self.profile_button.setStyleSheet("background-color: transparent; color: white; border: 1px solid white; padding: 8px;")
@@ -121,10 +122,6 @@ class MainWindow(QMainWindow):
                                  f"Failed to connect to the database.\n\nError: {e}")
             sys.exit(1)
         
-        # --- TEMPORARY ADMIN CREATION CODE (FIXED) ---
-        # This will create a user "admin@example.com" with a correctly hashed password
-        # and immediately set them as an admin.
-        # REMEMBER TO DELETE THIS BLOCK OF CODE AFTER RUNNING ONCE.
         if not self.db_manager.get_user("admin@example.com"):
             password_to_hash = "adminpass".encode('utf-8')
             hashed_password = bcrypt.hashpw(password_to_hash, bcrypt.gensalt()).decode('utf-8')
@@ -133,7 +130,6 @@ class MainWindow(QMainWindow):
         user_to_promote = self.db_manager.get_user("admin@example.com")
         if user_to_promote and not user_to_promote['is_admin']:
             self.db_manager.set_user_admin_status(user_to_promote['id'], True)
-        # --- END OF TEMPORARY CODE ---
             
         self.welcome_page = WelcomePage(self)
         self.login_page = LoginPage(self, self.db_manager)
@@ -154,7 +150,6 @@ class MainWindow(QMainWindow):
         self.login_page.goto_signup_signal.connect(self.go_to_signup)
         self.login_page.goto_home_signal.connect(self.go_to_home)
         
-        # CORRECTED LINE: Connects the signup signal to the login page
         self.signup_page.signup_successful_signal.connect(lambda: self.go_to_login())
         
         self.go_to_welcome()
@@ -181,17 +176,14 @@ class MainWindow(QMainWindow):
             self.user_email = user_data.get('email', 'User')
             self.is_admin = user_data.get('is_admin', False)
 
-        # Remove the old navbar if it exists
         if self.nav_bar:
             self.main_layout.removeWidget(self.nav_bar)
             self.nav_bar.deleteLater()
             self.nav_bar = None
 
-        # Create a new navbar based on the current user's admin status
         self.nav_bar = NavBar(self, email=self.user_email, is_admin=self.is_admin)
         self.main_layout.insertWidget(0, self.nav_bar)
         
-        # Connect signals for the new navbar
         self.nav_bar.home_clicked.connect(self.go_to_home_page)
         self.nav_bar.viewer_clicked.connect(self.go_to_viewer)
         self.nav_bar.saved_models_clicked.connect(self.go_to_saved_models)
@@ -233,6 +225,16 @@ class MainWindow(QMainWindow):
 
     def update_profile_menu(self):
         self.nav_bar.profile_button.setText(self.user_email)
+
+    def load_and_show_model(self, glb_path):
+        QMessageBox.information(
+            self,
+            "Model Ready!",
+            "The 3D model has been successfully created. Displaying now!"
+        )
+        self.go_to_viewer()
+        if self.viewer_page:
+            self.viewer_page.load_model_from_file(glb_path)
 
     def logout(self):
         self.user_id = None

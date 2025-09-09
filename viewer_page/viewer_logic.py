@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QRect
 from PyQt5.QtGui import QFont, QColor, QIcon, QPixmap
 
+# Ensure the odm_logic.py file is accessible
 from odm.odm_logic import ODMProcessor
 
 TARGET_GLB_FILENAME = 'odm_textured_model_geo.glb'
@@ -27,11 +28,10 @@ class GLBViewerApp(QWidget):
         self.selected_images_folder = None
         self.selected_glb_folder = None
         self.odm_thread = None
-        self.viewer_maximized = False # Track state of viewer maximization
+        self.viewer_maximized = False
 
         self.setStyleSheet("background-color: #2c3e50; color: #ecf0f1; font-family: Arial;")
 
-        # All UI elements are now widgets stored as instance variables
         self.title_label = QLabel("3D Model Tool")
         self.title_label.setFont(QFont("Arial", 28, QFont.Bold))
         self.title_label.setStyleSheet("color: #3498db;")
@@ -84,7 +84,6 @@ class GLBViewerApp(QWidget):
         
         self.background_button = self._create_styled_button("Background Color", self.show_background_menu)
 
-        # Main Layout Setup
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setSpacing(20)
         self.main_layout.setContentsMargins(40, 40, 40, 40)
@@ -259,6 +258,9 @@ class GLBViewerApp(QWidget):
         self.progress_bar.setVisible(False)
         
         self.selected_glb_folder = os.path.dirname(os.path.dirname(glb_path))
+        
+        # This is the line that does what you want!
+        # It takes the path to the newly created model and loads it.
         self.load_model_from_file(glb_path)
         
         self.create_model_button.setEnabled(True)
@@ -294,8 +296,8 @@ class GLBViewerApp(QWidget):
                 if isinstance(tm_geometry, trimesh.Trimesh):
                     pv_mesh = pv.wrap(tm_geometry)
                     if tm_geometry.visual and tm_geometry.visual.uv is not None and \
-                       isinstance(tm_geometry.visual.material, trimesh.visual.material.PBRMaterial) and \
-                       tm_geometry.visual.material.baseColorTexture is not None:
+                        isinstance(tm_geometry.visual.material, trimesh.visual.material.PBRMaterial) and \
+                        tm_geometry.visual.material.baseColorTexture is not None:
                         pil_image = tm_geometry.visual.material.baseColorTexture
                         texture_array = np.array(pil_image)
                         self.viewer.add_mesh(pv_mesh, texture=texture_array, name=node_name, show_edges=False)
@@ -304,18 +306,9 @@ class GLBViewerApp(QWidget):
 
             self.viewer.camera_set = True
             
-            # Reset camera to fit the scene and get bounds
-            self.viewer.reset_camera()
-            
-            # Calculate the bounding box size of the entire scene
             bounds = self.viewer.bounds
-            
-            # The length of the longest side of the bounding box
             model_size = max(bounds[1] - bounds[0], bounds[3] - bounds[2], bounds[5] - bounds[4])
             
-            # Set the camera's clipping range dynamically
-            # The near clip plane is a small fraction of the model's size
-            # The far clip plane is a multiple of the model's size
             camera = self.viewer.camera
             camera.clipping_range = (model_size * 0.01, model_size * 2)
             
@@ -376,7 +369,6 @@ class GLBViewerApp(QWidget):
 
     def toggle_viewer_maximize(self):
         if not self.viewer_maximized:
-            # Hide all other widgets to maximize the viewer
             self.title_label.hide()
             self.source_box.hide()
             self.glb_box.hide()
@@ -386,13 +378,11 @@ class GLBViewerApp(QWidget):
             self.save_button.hide()
             self.background_button.hide()
             
-            # Change stretch factors to give all space to the viewer
-            self.main_layout.setStretch(self.main_layout.indexOf(self.viewer_frame), 100) # Maximum stretch
+            self.main_layout.setStretch(self.main_layout.indexOf(self.viewer_frame), 100)
             
             self.maximize_viewer_button.setText("Restore Viewer")
             self.viewer_maximized = True
         else:
-            # Restore the view by showing all hidden widgets
             self.title_label.show()
             self.source_box.show()
             self.glb_box.show()
@@ -402,7 +392,6 @@ class GLBViewerApp(QWidget):
             self.save_button.show()
             self.background_button.show()
             
-            # Restore original stretch factors
             self.main_layout.setStretch(self.main_layout.indexOf(self.viewer_frame), 1)
 
             self.maximize_viewer_button.setText("Maximize Viewer")
