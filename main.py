@@ -255,3 +255,16 @@ if __name__ == '__main__':
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())
+
+
+    from account_page.account import show_account_page
+
+
+if selected_page == "Home":
+    show_home_page()
+elif selected_page == "Saved Models":
+    show_saved_models_page()
+elif selected_page == "Viewer":
+    show_viewer_page()
+elif selected_page == "My Account":  
+    show_account_page()
