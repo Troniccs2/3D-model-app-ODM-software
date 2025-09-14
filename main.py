@@ -13,7 +13,7 @@ from pages import WelcomePage, LoginPage, SignupPage
 from home_page.home import HomePage
 from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
-from admin_page.admin_logic import AdminPage 
+from admin_page.admin_logic import AdminPage
 
 # Corrected path for imports
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -37,24 +37,24 @@ class NavBar(QWidget):
         layout.setSpacing(15)
 
         btn_home = QPushButton("Home")
-        btn_viewer = QPushButton("Viewer")
-        btn_saved = QPushButton("Saved Models")
+        #btn_viewer = QPushButton("Viewer")
+        #btn_saved = QPushButton("Saved Models")
         
         btn_home.setFixedWidth(120)
-        btn_viewer.setFixedWidth(120)
-        btn_saved.setFixedWidth(120)
+        #btn_viewer.setFixedWidth(120)
+        #btn_saved.setFixedWidth(120)
         
         btn_home.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
-        btn_viewer.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
-        btn_saved.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
+        #btn_viewer.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
+        #btn_saved.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
 
         btn_home.clicked.connect(self.home_clicked.emit)
-        btn_viewer.clicked.connect(self.viewer_clicked.emit)
-        btn_saved.clicked.connect(self.saved_models_clicked.emit)
+        #btn_viewer.clicked.connect(self.viewer_clicked.emit)
+        #btn_saved.clicked.connect(self.saved_models_clicked.emit)
         
         layout.addWidget(btn_home)
-        layout.addWidget(btn_viewer)
-        layout.addWidget(btn_saved)
+        #layout.addWidget(btn_viewer)
+        #layout.addWidget(btn_saved)
 
         if self.is_admin:
             btn_admin = QPushButton("Admin")
@@ -194,6 +194,9 @@ class MainWindow(QMainWindow):
         if not self.home_page:
             self.home_page = HomePage(self)
             self.stacked_widget.addWidget(self.home_page)
+            # Connect the new signals from HomePage to MainWindow slots
+            self.home_page.viewer_clicked.connect(self.go_to_viewer)
+            self.home_page.saved_models_clicked.connect(self.go_to_saved_models)
 
         if not self.viewer_page:
             self.viewer_page = GLBViewerApp(self, db_manager=self.db_manager, user_id=self.user_id)
@@ -255,16 +258,3 @@ if __name__ == '__main__':
     window = MainWindow()
     window.show()
     sys.exit(app.exec_())
-
-
-    from account_page.account import show_account_page
-
-
-if selected_page == "Home":
-    show_home_page()
-elif selected_page == "Saved Models":
-    show_saved_models_page()
-elif selected_page == "Viewer":
-    show_viewer_page()
-elif selected_page == "My Account":  
-    show_account_page()
