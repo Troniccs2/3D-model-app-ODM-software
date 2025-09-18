@@ -16,6 +16,8 @@ from home_page.home import HomePage
 from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
 from admin_page.admin_logic import AdminPage
+# CORRECTED IMPORT: Reflects the file now being in the myAccountPage folder
+from myAccountPage.my_account import MyAccountPage 
 
 # Corrected path for imports (Necessary if running from a parent directory)
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -122,7 +124,7 @@ class MainWindow(QMainWindow):
             self.db_manager = DBManager()
         except Exception as e:
             QMessageBox.critical(self, "Database Connection Error", 
-                                 f"Failed to connect to the database.\n\nError: {e}")
+                                f"Failed to connect to the database.\n\nError: {e}")
             sys.exit(1)
         
         # Setup admin user if none exists
@@ -143,6 +145,7 @@ class MainWindow(QMainWindow):
         self.viewer_page = None
         self.saved_models_page = None
         self.admin_page = None
+        self.my_account_page = None # Variable initialized to None
         
         self.stacked_widget.addWidget(self.welcome_page)
         self.stacked_widget.addWidget(self.login_page)
@@ -198,6 +201,8 @@ class MainWindow(QMainWindow):
         
         self.nav_bar.profile_menu.aboutToShow.connect(self.update_profile_menu)
         self.nav_bar.logout_action.triggered.connect(self.logout)
+        # CONNECTING THE NEW ACTION HERE
+        self.nav_bar.account_action.triggered.connect(self.go_to_my_account) 
 
         # Initialize pages if they don't exist
         if not self.home_page:
@@ -218,6 +223,11 @@ class MainWindow(QMainWindow):
         if self.is_admin and not self.admin_page:
             self.admin_page = AdminPage(self, db_manager=self.db_manager)
             self.stacked_widget.addWidget(self.admin_page)
+            
+        # INITIALIZING THE NEW PAGE
+        if not self.my_account_page:
+            self.my_account_page = MyAccountPage(self, db_manager=self.db_manager, user_id=self.user_id)
+            self.stacked_widget.addWidget(self.my_account_page)
 
         self.nav_bar.show()
         self.stacked_widget.setCurrentWidget(self.home_page)
@@ -240,6 +250,14 @@ class MainWindow(QMainWindow):
     def go_to_admin_page(self):
         if self.is_admin and self.admin_page:
             self.stacked_widget.setCurrentWidget(self.admin_page)
+
+    # NEW NAVIGATION METHOD
+    def go_to_my_account(self):
+        """Navigates to the My Account page and updates user data."""
+        if self.my_account_page:
+            # Refresh user data before showing the page
+            self.my_account_page.update_user_id(self.user_id) 
+        self.stacked_widget.setCurrentWidget(self.my_account_page)
 
     def update_profile_menu(self):
         self.nav_bar.profile_button.setText(self.user_email)
