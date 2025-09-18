@@ -8,6 +8,8 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt, QCoreApplication, pyqtSignal
 
+# NOTE: Assumes these modules are available in your project structure
+# Ensure your imports match your file structure:
 from db_manager import DBManager
 from pages import WelcomePage, LoginPage, SignupPage
 from home_page.home import HomePage
@@ -15,7 +17,7 @@ from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
 from admin_page.admin_logic import AdminPage
 
-# Corrected path for imports
+# Corrected path for imports (Necessary if running from a parent directory)
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -36,25 +38,26 @@ class NavBar(QWidget):
         layout.setContentsMargins(10, 0, 10, 0)
         layout.setSpacing(15)
 
+        # Navigation Buttons
         btn_home = QPushButton("Home")
-        #btn_viewer = QPushButton("Viewer")
-        #btn_saved = QPushButton("Saved Models")
+        btn_viewer = QPushButton("Viewer") 
+        btn_saved = QPushButton("Saved Models") 
         
         btn_home.setFixedWidth(120)
-        #btn_viewer.setFixedWidth(120)
-        #btn_saved.setFixedWidth(120)
+        btn_viewer.setFixedWidth(120) 
+        btn_saved.setFixedWidth(120) 
         
         btn_home.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
-        #btn_viewer.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
-        #btn_saved.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;")
+        btn_viewer.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;") 
+        btn_saved.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border: none; padding: 8px;") 
 
         btn_home.clicked.connect(self.home_clicked.emit)
-        #btn_viewer.clicked.connect(self.viewer_clicked.emit)
-        #btn_saved.clicked.connect(self.saved_models_clicked.emit)
+        btn_viewer.clicked.connect(self.viewer_clicked.emit) 
+        btn_saved.clicked.connect(self.saved_models_clicked.emit) 
         
         layout.addWidget(btn_home)
-        #layout.addWidget(btn_viewer)
-        #layout.addWidget(btn_saved)
+        layout.addWidget(btn_viewer) 
+        layout.addWidget(btn_saved) 
 
         if self.is_admin:
             btn_admin = QPushButton("Admin")
@@ -122,13 +125,14 @@ class MainWindow(QMainWindow):
                                  f"Failed to connect to the database.\n\nError: {e}")
             sys.exit(1)
         
+        # Setup admin user if none exists
         if not self.db_manager.get_user("admin@example.com"):
             password_to_hash = "adminpass".encode('utf-8')
             hashed_password = bcrypt.hashpw(password_to_hash, bcrypt.gensalt()).decode('utf-8')
             self.db_manager.create_user("admin@example.com", hashed_password, 1)
         
         user_to_promote = self.db_manager.get_user("admin@example.com")
-        if user_to_promote and not user_to_promote['is_admin']:
+        if user_to_promote and not user_to_promote.get('is_admin', False):
             self.db_manager.set_user_admin_status(user_to_promote['id'], True)
             
         self.welcome_page = WelcomePage(self)
@@ -176,25 +180,29 @@ class MainWindow(QMainWindow):
             self.user_email = user_data.get('email', 'User')
             self.is_admin = user_data.get('is_admin', False)
 
+        # Remove old NavBar if it exists
         if self.nav_bar:
             self.main_layout.removeWidget(self.nav_bar)
             self.nav_bar.deleteLater()
             self.nav_bar = None
 
+        # Create new NavBar
         self.nav_bar = NavBar(self, email=self.user_email, is_admin=self.is_admin)
         self.main_layout.insertWidget(0, self.nav_bar)
         
+        # Connect NavBar signals
         self.nav_bar.home_clicked.connect(self.go_to_home_page)
         self.nav_bar.viewer_clicked.connect(self.go_to_viewer)
         self.nav_bar.saved_models_clicked.connect(self.go_to_saved_models)
         self.nav_bar.admin_clicked.connect(self.go_to_admin_page)
+        
         self.nav_bar.profile_menu.aboutToShow.connect(self.update_profile_menu)
         self.nav_bar.logout_action.triggered.connect(self.logout)
 
+        # Initialize pages if they don't exist
         if not self.home_page:
             self.home_page = HomePage(self)
             self.stacked_widget.addWidget(self.home_page)
-            # Connect the new signals from HomePage to MainWindow slots
             self.home_page.viewer_clicked.connect(self.go_to_viewer)
             self.home_page.saved_models_clicked.connect(self.go_to_saved_models)
 
@@ -203,6 +211,7 @@ class MainWindow(QMainWindow):
             self.stacked_widget.addWidget(self.viewer_page)
 
         if not self.saved_models_page:
+            # Note: SavedModelsPage must be imported from saved_models_page.saved_models_logic
             self.saved_models_page = SavedModelsPage(self, db_manager=self.db_manager, user_id=self.user_id)
             self.stacked_widget.addWidget(self.saved_models_page)
             
@@ -217,9 +226,15 @@ class MainWindow(QMainWindow):
         self.stacked_widget.setCurrentWidget(self.home_page)
 
     def go_to_viewer(self):
+        if self.viewer_page:
+            self.viewer_page.user_id = self.user_id
         self.stacked_widget.setCurrentWidget(self.viewer_page)
 
     def go_to_saved_models(self):
+        # FIX: Call the correct method defined in your saved_models_logic.py
+        if self.saved_models_page:
+            self.saved_models_page.user_id = self.user_id
+            self.saved_models_page.populate_model_list() # <--- CORRECTED METHOD CALL
         self.stacked_widget.setCurrentWidget(self.saved_models_page)
     
     def go_to_admin_page(self):
