@@ -27,7 +27,7 @@ class HomePage(QWidget):
         # Welcoming Text
         welcome_title = QLabel("Welcome to the Home Page!")
         welcome_title.setFont(QFont("Arial", 24, QFont.Bold))
-        welcome_title.setStyleSheet("color: white;")
+        welcome_title.setStyleSheet("color: #3498db;")
         top_layout.addWidget(welcome_title)
         
         # Welcoming Description
