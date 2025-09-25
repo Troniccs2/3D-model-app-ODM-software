@@ -1,9 +1,7 @@
 import os
-import sys
-
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, 
-    QMessageBox, QFileDialog, QFrame, QGridLayout, QSizePolicy 
+    QMessageBox, QFileDialog, QFrame, QGridLayout, QSizePolicy, QScrollArea
 )
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QPixmap, QFont
@@ -32,6 +30,8 @@ class MyAccountPage(QWidget):
         self.setup_ui()
         # Initialize password section visibility as hidden
         self.password_frame.setVisible(False) 
+        # New: Hide the new password fields initially
+        self.new_password_frame.setVisible(False)
 
     def setup_ui(self):
         """Sets up the layout and widgets for the account page with the seamless dark theme."""
@@ -56,7 +56,7 @@ class MyAccountPage(QWidget):
                 /* Input field background (Slightly darker than main background for contrast) */
                 background-color: #34495e; 
                 border: 1px solid #5d6d7e; 
-                border-radius: 5px;
+                border-radius: 15px;
                 padding: 8px; 
                 font-size: 10pt;
                 color: #ecf0f1;
@@ -126,12 +126,37 @@ class MyAccountPage(QWidget):
                 padding: 20px;
                 background-color: #2c3e50; 
             }
+            
+            QScrollArea {
+                border: none;
+                background-color: #2c3e50;
+            }
+            QScrollBar:vertical {
+                border: none;
+                background: #1a2a3a;
+                width: 10px;
+            }
+            QScrollBar::handle:vertical {
+                background: #3498db;
+                min-height: 20px;
+                border-radius: 5px;
+            }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+                border: none;
+                background: none;
+            }
         """)
 
-        main_layout = QVBoxLayout(self)
-        main_layout.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
-        main_layout.setContentsMargins(40, 40, 40, 40) 
-
+        page_layout = QVBoxLayout(self)
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        
+        main_content_widget = QWidget()
+        main_content_layout = QVBoxLayout(main_content_widget)
+        main_content_layout.setAlignment(Qt.AlignTop | Qt.AlignHCenter) # Corrected here
+        main_content_layout.setContentsMargins(40, 40, 40, 40)
+        
         container_frame = QFrame()
         container_frame.setObjectName("Container")
         container_frame.setFixedWidth(700)
@@ -185,13 +210,11 @@ class MyAccountPage(QWidget):
         info_grid.setVerticalSpacing(15)
         info_grid.setHorizontalSpacing(30)
         
-        # Row 0: Email (Full Width)
         info_grid.addWidget(QLabel("Email:"), 0, 0, 1, 2)
         self.email_input = QLineEdit()
         self.email_input.setReadOnly(True)
         info_grid.addWidget(self.email_input, 1, 0, 1, 2)
         
-        # Row 2 & 3: Name / Surname (Side-by-Side)
         info_grid.addWidget(QLabel("First Name:"), 2, 0)
         self.name_input = QLineEdit()
         info_grid.addWidget(self.name_input, 3, 0)
@@ -200,7 +223,6 @@ class MyAccountPage(QWidget):
         self.surname_input = QLineEdit()
         info_grid.addWidget(self.surname_input, 3, 1)
         
-        # Row 4 & 5: Insurance Company (Full Width)
         info_grid.addWidget(QLabel("Insurance Company:"), 4, 0, 1, 2)
         self.insurance_input = QLineEdit()
         info_grid.addWidget(self.insurance_input, 5, 0, 1, 2)
@@ -213,12 +235,10 @@ class MyAccountPage(QWidget):
         main_button_layout.setSpacing(20)
         main_button_layout.addStretch()
 
-        # Save Personal Info Button
         self.btn_save_info = QPushButton("Save Personal Changes")
         self.btn_save_info.clicked.connect(self.save_personal_data)
         main_button_layout.addWidget(self.btn_save_info)
         
-        # Change Password Button
         self.btn_toggle_password = QPushButton("Change Password")
         self.btn_toggle_password.clicked.connect(self.toggle_password_section)
         main_button_layout.addWidget(self.btn_toggle_password)
@@ -228,45 +248,56 @@ class MyAccountPage(QWidget):
         content_layout.addLayout(main_button_layout)
         content_layout.addSpacing(20)
 
-        # --- PASSWORD CHANGE SECTION (Hidden by default) ---
+        # --- PASSWORD CHANGE SECTION (Visible by default, but content hidden) ---
         self.password_frame = QFrame()
         self.password_frame.setObjectName("PasswordFrame")
         
         password_layout = QVBoxLayout(self.password_frame)
         
-        password_grid = QGridLayout()
-        password_grid.setVerticalSpacing(15)
-        password_grid.setHorizontalSpacing(25)
-        
-        # Row 0: Old Password
-        password_grid.addWidget(QLabel("Current Password:"), 0, 0, 1, 2) 
+        # Frame for Current Password and Verify button
+        self.old_password_frame = QFrame()
+        old_password_layout = QVBoxLayout(self.old_password_frame)
+        old_password_layout.addWidget(QLabel("Current Password:")) 
         self.old_password_input = QLineEdit()
         self.old_password_input.setEchoMode(QLineEdit.Password)
-        password_grid.addWidget(self.old_password_input, 1, 0, 1, 2)
+        old_password_layout.addWidget(self.old_password_input)
+        
+        self.btn_verify_password = self._create_styled_sub_button("Verify Current Password", self.verify_password)
+        old_password_layout.addWidget(self.btn_verify_password)
+        
+        password_layout.addWidget(self.old_password_frame)
 
-        # Row 2 & 3: New / Confirm Password (Side-by-Side)
-        password_grid.addWidget(QLabel("New Password:"), 2, 0)
+        # Frame for New/Confirm Passwords (initially hidden)
+        self.new_password_frame = QFrame()
+        new_password_layout = QVBoxLayout(self.new_password_frame)
+        
+        new_password_grid = QGridLayout()
+        new_password_grid.setVerticalSpacing(15)
+        new_password_grid.setHorizontalSpacing(25)
+        
+        new_password_grid.addWidget(QLabel("New Password:"), 0, 0)
         self.new_password_input = QLineEdit()
         self.new_password_input.setEchoMode(QLineEdit.Password)
-        password_grid.addWidget(self.new_password_input, 3, 0)
+        new_password_grid.addWidget(self.new_password_input, 1, 0)
 
-        password_grid.addWidget(QLabel("Confirm New Password:"), 2, 1)
+        new_password_grid.addWidget(QLabel("Confirm New Password:"), 0, 1)
         self.confirm_password_input = QLineEdit()
         self.confirm_password_input.setEchoMode(QLineEdit.Password)
-        password_grid.addWidget(self.confirm_password_input, 3, 1)
+        new_password_grid.addWidget(self.confirm_password_input, 1, 1)
 
-        password_layout.addLayout(password_grid)
+        new_password_layout.addLayout(new_password_grid)
         
-        # Save Password Button (Specific to this frame)
         self.btn_save_password = self._create_styled_sub_button("Save New Password", self.save_password_data)
-        password_layout.addWidget(self.btn_save_password)
+        new_password_layout.addWidget(self.btn_save_password)
         
+        password_layout.addWidget(self.new_password_frame)
+
         content_layout.addWidget(self.password_frame)
-
         content_layout.addStretch(1)
-        main_layout.addWidget(container_frame)
+        main_content_layout.addWidget(container_frame)
+        scroll_area.setWidget(main_content_widget)
+        page_layout.addWidget(scroll_area)
 
-    # --- Helper function for avatar button (smaller than main buttons) ---
     def _create_styled_sub_button(self, text, callback):
         button = QPushButton(text)
         button.clicked.connect(callback)
@@ -290,13 +321,36 @@ class MyAccountPage(QWidget):
     # --- ACTION HANDLERS ---
     
     def toggle_password_section(self):
-        """Toggles the visibility of the password change frame."""
+        """Toggles the visibility of the entire password change frame."""
         is_visible = self.password_frame.isVisible()
         self.password_frame.setVisible(not is_visible)
-        if is_visible:
+        if not is_visible:
+            # When showing the section, reset and hide new password fields
             self.old_password_input.clear()
             self.new_password_input.clear()
             self.confirm_password_input.clear()
+            self.new_password_frame.setVisible(False)
+
+    def verify_password(self):
+        """Validates the current password and reveals the new password fields."""
+        # Fix: Ensure any leading/trailing whitespace is removed before verification
+        old_password = self.old_password_input.text().strip()  
+        
+        if not old_password:
+            QMessageBox.warning(self, "Validation Error", "Please enter your current password.")
+            return
+
+        hashed_password = self.current_user_data.get('password')
+        if not hashed_password or not bcrypt.checkpw(old_password.encode('utf-8'), hashed_password.encode('utf-8')):
+            QMessageBox.warning(self, "Validation Error", "Current password is incorrect.")
+            self.old_password_input.clear()
+            return
+            
+        # If verification is successful, show the new password fields
+        self.new_password_frame.setVisible(True)
+        QMessageBox.information(self, "Success", "Current password verified. You can now enter your new password.")
+        self.old_password_input.setReadOnly(True)
+        self.btn_verify_password.setEnabled(False)
 
     def save_personal_data(self):
         """Validates and saves name, surname, and insurance company data."""
@@ -332,12 +386,11 @@ class MyAccountPage(QWidget):
             QMessageBox.critical(self, "Error", "User not logged in or DB not available.")
             return
 
-        old_password = self.old_password_input.text()
         new_password = self.new_password_input.text()
         confirm_password = self.confirm_password_input.text()
-
-        if not old_password or not new_password or not confirm_password:
-            QMessageBox.warning(self, "Validation Error", "All password fields must be filled.")
+        
+        if not new_password or not confirm_password:
+            QMessageBox.warning(self, "Validation Error", "New and confirmation password fields must be filled.")
             return
         
         if new_password != confirm_password:
@@ -348,12 +401,6 @@ class MyAccountPage(QWidget):
             QMessageBox.warning(self, "Validation Error", "New password must be at least 6 characters long.")
             return
         
-        # Verify old password
-        hashed_password = self.current_user_data.get('password')
-        if not hashed_password or not bcrypt.checkpw(old_password.encode('utf-8'), hashed_password.encode('utf-8')):
-            QMessageBox.warning(self, "Validation Error", "Current password is incorrect.")
-            return
-
         # Hash and update the new password
         hashed_new_password = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
         self.db_manager.update_user_data(self.user_id, password=hashed_new_password)
@@ -364,6 +411,9 @@ class MyAccountPage(QWidget):
         self.new_password_input.clear()
         self.confirm_password_input.clear()
         self.password_frame.setVisible(False)
+        self.new_password_frame.setVisible(False)
+        self.old_password_input.setReadOnly(False)
+        self.btn_verify_password.setEnabled(True)
         self.load_user_data()
 
     # --- HELPER METHODS ---
@@ -428,7 +478,10 @@ class MyAccountPage(QWidget):
             self.old_password_input.clear()
             self.new_password_input.clear()
             self.confirm_password_input.clear()
-            
+            self.new_password_frame.setVisible(False)
+            self.old_password_input.setReadOnly(False)
+            self.btn_verify_password.setEnabled(True)
+
             self.load_avatar()
         else:
             QMessageBox.critical(self, "Error", "Could not load user data.")

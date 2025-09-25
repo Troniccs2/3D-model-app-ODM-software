@@ -38,34 +38,31 @@ class DBManager:
                 InsurerId INTEGER NOT NULL,
                 IsAdmin INTEGER NOT NULL DEFAULT 0,  
                 IsDeleted INTEGER NOT NULL DEFAULT 0,
-                Name TEXT,                       -- NEW PROFILE FIELD
-                Surname TEXT,                    -- NEW PROFILE FIELD
-                Insurance TEXT,                  -- NEW PROFILE FIELD
-                ProfileImage BLOB,               -- NEW PROFILE FIELD (for image data)
+                Name TEXT,
+                Surname TEXT,
+                Insurance TEXT,
+                ProfileImage BLOB,
                 FOREIGN KEY (InsurerId) REFERENCES Insurers(Id)
             );
         ''')
-
-        # Logic to add new columns if they don't exist
+        
         self.cursor.execute('PRAGMA table_info(Users);')
         columns = [column[1] for column in self.cursor.fetchall()]
         
-        # Add missing profile columns (Name, Surname, Insurance, ProfileImage)
-        missing_columns = {
-            'Name': 'ALTER TABLE Users ADD COLUMN Name TEXT;',
-            'Surname': 'ALTER TABLE Users ADD COLUMN Surname TEXT;',
-            'Insurance': 'ALTER TABLE Users ADD COLUMN Insurance TEXT;',
-            'ProfileImage': 'ALTER TABLE Users ADD COLUMN ProfileImage BLOB;',
-            'Email': 'ALTER TABLE Users RENAME COLUMN Username TO Email;'
-        }
+        # Add missing profile columns
+        if 'Name' not in columns:
+            self.cursor.execute('ALTER TABLE Users ADD COLUMN Name TEXT;')
+        if 'Surname' not in columns:
+            self.cursor.execute('ALTER TABLE Users ADD COLUMN Surname TEXT;')
+        if 'Insurance' not in columns:
+            self.cursor.execute('ALTER TABLE Users ADD COLUMN Insurance TEXT;')
+        if 'ProfileImage' not in columns:
+            self.cursor.execute('ALTER TABLE Users ADD COLUMN ProfileImage BLOB;')
         
-        for col, alter_sql in missing_columns.items():
-            if col not in columns:
-                try:
-                    self.cursor.execute(alter_sql)
-                    self.conn.commit()
-                except sqlite3.OperationalError:
-                    pass # Ignore if RENAME fails because Username didn't exist
+        # Check for and rename the old 'Username' column to 'Email'
+        if 'Username' in columns:
+             self.cursor.execute('ALTER TABLE Users RENAME COLUMN Username TO Email;')
+        self.conn.commit()
 
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS GlbFiles (
@@ -124,9 +121,8 @@ class DBManager:
         return None
 
     def get_user_by_id(self, user_id):
-        # UPDATED: Select all profile fields
         self.cursor.execute('''
-            SELECT Id, Email, PasswordHash, InsurerId, IsAdmin, Name, Surname, Insurance, ProfileImage FROM Users
+            SELECT Id, Email, PasswordHash, IsAdmin, Name, Surname, Insurance FROM Users
             WHERE Id = ?;
         ''', (user_id,))
         user_record = self.cursor.fetchone()
@@ -134,53 +130,55 @@ class DBManager:
             return {
                 "id": user_record[0],
                 "email": user_record[1],
-                "password_hash": user_record[2],
-                "insurer_id": user_record[3],
-                "is_admin": bool(user_record[4]),
-                "name": user_record[5],           # NEW
-                "surname": user_record[6],        # NEW
-                "insurance": user_record[7],      # NEW
-                "profile_image": user_record[8]   # NEW
+                "password": user_record[2], # <-- FIX: Renamed this to "password" to match MyAccountPage
+                "is_admin": bool(user_record[3]),
+                "name": user_record[4],
+                "surname": user_record[5],
+                "insurance_company": user_record[6] # <-- FIX: Renamed this to "insurance_company"
             }
         return None
 
-    def update_user_profile(self, user_id, name, surname, insurance):
-        """Updates the non-sensitive profile fields of a user."""
-        try:
-            self.cursor.execute('''
-                UPDATE Users SET Name = ?, Surname = ?, Insurance = ? WHERE Id = ?;
-            ''', (name, surname, insurance, user_id))
-            self.conn.commit()
-            return True
-        except sqlite3.Error as e:
-            print(f"Error updating profile: {e}")
+    def update_user_data(self, user_id, **kwargs):
+        """
+        Updates user data dynamically using keyword arguments.
+        Example: update_user_data(user_id=1, password=new_hash, name="New Name")
+        """
+        if not kwargs:
             return False
 
-    def save_profile_image(self, user_id, image_data):
-        """Saves the profile image BLOB data to the Users table."""
-        try:
-            # Use sqlite3.Binary to correctly store the image data as a BLOB
-            self.cursor.execute('''
-                UPDATE Users SET ProfileImage = ? WHERE Id = ?;
-            ''', (sqlite3.Binary(image_data), user_id))
-            self.conn.commit()
-            return True
-        except sqlite3.Error as e:
-            print(f"Error saving profile image: {e}")
+        set_clauses = []
+        values = []
+        
+        # Mapping from keyword args to database column names
+        column_map = {
+            'password': 'PasswordHash',
+            'name': 'Name',
+            'surname': 'Surname',
+            'insurance_company': 'Insurance',
+            'is_admin': 'IsAdmin',
+            'profile_image': 'ProfileImage'
+        }
+
+        for key, value in kwargs.items():
+            if key in column_map:
+                set_clauses.append(f"{column_map[key]} = ?")
+                values.append(value)
+            
+        if not set_clauses:
             return False
 
-    def set_user_admin_status(self, user_id, is_admin):
-        """Sets or revokes admin status for a user."""
+        sql = f"UPDATE Users SET {', '.join(set_clauses)} WHERE Id = ?;"
+        values.append(user_id)
+        
         try:
-            self.cursor.execute('''
-                UPDATE Users SET IsAdmin = ? WHERE Id = ?;
-            ''', (1 if is_admin else 0, user_id))
+            self.cursor.execute(sql, tuple(values))
             self.conn.commit()
+            print(f"Successfully updated user {user_id} data.")
             return True
         except sqlite3.Error as e:
-            print(f"Error updating admin status: {e}")
+            print(f"Error updating user data: {e}")
             return False
-
+            
     def save_glb_file(self, user_id, name, glb_data):
         try:
             creation_date = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
