@@ -63,7 +63,7 @@ class DBManager:
         if 'Username' in columns:
              self.cursor.execute('ALTER TABLE Users RENAME COLUMN Username TO Email;')
         self.conn.commit()
-
+        
         self.cursor.execute('''
             CREATE TABLE IF NOT EXISTS GlbFiles (
                 Id INTEGER PRIMARY KEY,
@@ -75,6 +75,14 @@ class DBManager:
                 FOREIGN KEY (UserId) REFERENCES Users(Id)
             );
         ''')
+        
+        # --- NEW CODE: Add Description column if it doesn't exist ---
+        self.cursor.execute('PRAGMA table_info(GlbFiles);')
+        glb_columns = [column[1] for column in self.cursor.fetchall()]
+        if 'Description' not in glb_columns:
+            self.cursor.execute('ALTER TABLE GlbFiles ADD COLUMN Description TEXT;')
+            print("DBManager: Added 'Description' column to GlbFiles table.")
+        # --- END NEW CODE ---
         
         self.cursor.execute("SELECT COUNT(*) FROM Insurers")
         if self.cursor.fetchone()[0] == 0:
@@ -130,11 +138,11 @@ class DBManager:
             return {
                 "id": user_record[0],
                 "email": user_record[1],
-                "password": user_record[2], # <-- FIX: Renamed this to "password" to match MyAccountPage
+                "password": user_record[2],
                 "is_admin": bool(user_record[3]),
                 "name": user_record[4],
                 "surname": user_record[5],
-                "insurance_company": user_record[6] # <-- FIX: Renamed this to "insurance_company"
+                "insurance_company": user_record[6]
             }
         return None
 
@@ -179,18 +187,20 @@ class DBManager:
             print(f"Error updating user data: {e}")
             return False
             
-    def save_glb_file(self, user_id, name, glb_data):
+    # --- REVISED METHOD: Add a default description parameter ---
+    def save_glb_file(self, user_id, name, glb_data, description=""):
         try:
             creation_date = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             self.cursor.execute('''
-                INSERT INTO GlbFiles (Name, GlbFile, CreationDate, UserId)
-                VALUES (?, ?, ?, ?);
-            ''', (name, sqlite3.Binary(glb_data), creation_date, user_id))
+                INSERT INTO GlbFiles (Name, GlbFile, CreationDate, UserId, Description)
+                VALUES (?, ?, ?, ?, ?);
+            ''', (name, sqlite3.Binary(glb_data), creation_date, user_id, description))
             self.conn.commit()
             return True
         except sqlite3.Error as e:
             print(f"Error saving GLB file to database: {e}")
             return False
+    # --- END REVISED METHOD ---
 
     def get_user_glb_files(self, user_id):
         self.cursor.execute('''
@@ -208,3 +218,46 @@ class DBManager:
         if result:
             return result[0]
         return None
+
+    # --- NEW METHOD: Get description by file ID ---
+    def get_glb_file_description(self, file_id):
+        """
+        Retrieves the description for a specific GLB file.
+        """
+        self.cursor.execute('''
+            SELECT Description FROM GlbFiles
+            WHERE Id = ?;
+        ''', (file_id,))
+        result = self.cursor.fetchone()
+        return result[0] if result else ""
+    # --- END NEW METHOD ---
+
+    # --- NEW METHOD: Update description by file ID ---
+    def update_glb_file_description(self, file_id, description: str):
+        """
+        Updates the description for a specific GLB file.
+        """
+        try:
+            self.cursor.execute('''
+                UPDATE GlbFiles SET Description = ? WHERE Id = ?;
+            ''', (description, file_id))
+            self.conn.commit()
+            print(f"DBManager: Updated description for model ID: {file_id}")
+            return True
+        except sqlite3.Error as e:
+            print(f"DBManager: Error updating description for file {file_id}: {e}")
+            return False
+    # --- END NEW METHOD ---
+
+    def delete_glb_file(self, file_id: int):
+        """
+        Performs a soft delete on a GLB file by setting its IsDeleted flag to 1.
+        """
+        try:
+            self.cursor.execute("UPDATE GlbFiles SET IsDeleted = 1 WHERE Id = ?;", (file_id,))
+            self.conn.commit()
+            print(f"DBManager: Soft deleted model with ID: {file_id}")
+            return True
+        except sqlite3.Error as e:
+            print(f"DBManager: Error soft deleting file with ID {file_id}: {e}")
+            return False
