@@ -1,3 +1,5 @@
+# saved_models_page/saved_models_ui.py
+
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QGridLayout, QPushButton,
     QHBoxLayout, QFrame, QScrollArea, QSizePolicy
@@ -5,7 +7,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QFont, QPixmap
 import os 
-import random # <--- NEW: Import random for shuffling
+import random
 
 # --- Theme Colors ---
 THEME_BG_COLOR_HEX = "#2c3e50" 
@@ -14,7 +16,7 @@ TILE_BG_COLOR_HEX = "#34495e"
 ACCENT_COLOR_HEX = "#3498db"
 
 # ----------------------------------------------------------------------
-# --- NEW: List of available thumbnail filenames (UPDATED WITH YOUR NAMES) ---
+# --- List of available thumbnail filenames ---
 # IMPORTANT: Ensure these files exist in saved_models_page/images/
 AVAILABLE_THUMBNAILS = [
     "buddycar.png", 
@@ -27,7 +29,6 @@ AVAILABLE_THUMBNAILS = [
 
 # ----------------------------------------------------------------------
 ## 1. Custom Widget for each Model Block (Tile)
-# (Class remains unchanged)
 # ----------------------------------------------------------------------
 class ModelTile(QFrame):
     """
@@ -43,7 +44,6 @@ class ModelTile(QFrame):
         self.model_id = model_id
         self.thumbnail_path = thumbnail_path 
         
-        # Tile Styling (Unchanged)
         self.setFrameShape(QFrame.StyledPanel)
         self.setFixedSize(220, 180) 
         self.setStyleSheet(f"""
@@ -61,49 +61,53 @@ class ModelTile(QFrame):
                 font-weight: bold; 
                 color: #ecf0f1;
             }}
-            QPushButton {{
-                background-color: #5d6d7e; 
-                color: #ecf0f1;
+            #ViewButton, #DetailsButton, #ExportButton, #DeleteButton {{
                 border: none;
                 padding: 6px 0px;
                 border-radius: 4px;
                 font-size: 11px;
                 font-weight: normal;
+                min-height: 25px; /* Ensures consistent button height */
             }}
-            QPushButton:hover {{
-                background-color: {ACCENT_COLOR_HEX};
+            #ViewButton {{
+                background-color: #27ae60; /* Professional Green */
+                color: white;
+            }}
+            #DetailsButton {{
+                background-color: #e67e22; /* Professional Orange */
+                color: white;
+            }}
+            #ExportButton {{
+                background-color: #3498db; /* Professional Blue */
                 color: white;
             }}
             #DeleteButton {{
-                background-color: #c0392b;
+                background-color: #c0392b; /* Professional Red */
                 color: white;
             }}
-            #DeleteButton:hover {{
-                background-color: #e74c3c;
-            }}
+            #ViewButton:hover {{ background-color: #2ecc71; }}
+            #DetailsButton:hover {{ background-color: #d35400; }}
+            #ExportButton:hover {{ background-color: #2980b9; }}
+            #DeleteButton:hover {{ background-color: #e74c3c; }}
         """)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         layout.setContentsMargins(5, 5, 5, 5)
 
-        # Title Label
         title_label = QLabel(model_name)
         title_label.setToolTip(f"Created: {date_info}")
         title_label.setWordWrap(True)
         title_label.setFont(QFont("Arial", 14, QFont.Bold))
         layout.addWidget(title_label)
         
-        # Placeholder for 3D Thumbnail 
         thumbnail_placeholder = QFrame()
         thumbnail_placeholder.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         
         placeholder_layout = QVBoxLayout(thumbnail_placeholder)
         placeholder_layout.setContentsMargins(0,0,0,0)
         
-        # --- IMAGE DISPLAY LOGIC: Simple If/Else for Image or Blank ---
         if self.thumbnail_path and os.path.exists(self.thumbnail_path):
-            # 1. Display the specific image (PNG Logic)
             thumbnail_placeholder.setStyleSheet(f"background-color: transparent; border-radius: 5px;") 
             
             image_label = QLabel()
@@ -111,7 +115,6 @@ class ModelTile(QFrame):
             
             pixmap = QPixmap(self.thumbnail_path)
             
-            # Scale the image to fit nicely within the thumbnail frame
             scaled_pixmap = pixmap.scaled(
                 200, 100, 
                 Qt.KeepAspectRatio, 
@@ -121,7 +124,6 @@ class ModelTile(QFrame):
             placeholder_layout.addWidget(image_label)
             
         else:
-            # 2. Fallback to a BLANK black box
             thumbnail_placeholder.setStyleSheet(f"""
                 QFrame {{
                     background-color: {VIEWER_BG_COLOR_HEX}; 
@@ -130,7 +132,6 @@ class ModelTile(QFrame):
                 }}
             """) 
             
-            # Add a small centered text indicating 'No Preview'
             placeholder_label = QLabel("No Preview Available")
             placeholder_label.setAlignment(Qt.AlignCenter)
             placeholder_label.setStyleSheet("color: #666666; font-size: 11px; background: transparent;")
@@ -139,34 +140,34 @@ class ModelTile(QFrame):
 
         layout.addWidget(thumbnail_placeholder, stretch=1)
         
-        # Button Layouts (Unchanged)
-        btn_layout_1 = QHBoxLayout()
-        btn_layout_1.setSpacing(5)
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(5)
         
-        self.btn_view = QPushButton("👁 View")
-        self.btn_desc = QPushButton("i Details")
-        self.btn_export = QPushButton("⤓ Export")
+        self.btn_view = QPushButton("View")
+        self.btn_view.setObjectName("ViewButton")
 
-        btn_layout_2 = QHBoxLayout()
-        btn_layout_2.setSpacing(5)
-        self.btn_delete = QPushButton("🗑 Delete")
+        # --- CHANGE HERE: Renamed 'Details' to 'Description' ---
+        self.btn_desc = QPushButton("Description")
+        self.btn_desc.setObjectName("DetailsButton") 
+        # --- END OF CHANGE ---
+        
+        self.btn_export = QPushButton("Export")
+        self.btn_export.setObjectName("ExportButton")
+
+        self.btn_delete = QPushButton("Delete")
         self.btn_delete.setObjectName("DeleteButton")
         
-        # Connect button clicks to emit signals with the model ID
         self.btn_view.clicked.connect(lambda: self.view_clicked.emit(self.model_id))
         self.btn_desc.clicked.connect(lambda: self.description_clicked.emit(self.model_id))
         self.btn_export.clicked.connect(lambda: self.export_clicked.emit(self.model_id))
         self.btn_delete.clicked.connect(lambda: self.delete_clicked.emit(self.model_id))
         
-        # Add buttons to layouts
-        for btn in (self.btn_view, self.btn_desc, self.btn_export):
-            btn_layout_1.addWidget(btn)
-        
-        btn_layout_2.addStretch(1)
-        btn_layout_2.addWidget(self.btn_delete)
+        btn_layout.addWidget(self.btn_view)
+        btn_layout.addWidget(self.btn_desc)
+        btn_layout.addWidget(self.btn_export)
+        btn_layout.addWidget(self.btn_delete)
 
-        layout.addLayout(btn_layout_1)
-        layout.addLayout(btn_layout_2)
+        layout.addLayout(btn_layout)
 
 
 # ----------------------------------------------------------------------
@@ -199,14 +200,14 @@ class SavedModelsUI(QWidget):
         header_layout.setAlignment(Qt.AlignLeft)
         header_layout.setContentsMargins(20, 10, 20, 10)
         
-        title = QLabel("📂 Saved 3D Models")
+        title = QLabel("Saved 3D Models")
         title.setFont(QFont("Arial", 18, QFont.Bold))
-        title.setStyleSheet(f"color: #3498db;")
+        title.setStyleSheet(f"color: {ACCENT_COLOR_HEX};")
         header_layout.addWidget(title)
         
         header_layout.addStretch(1)
         
-        self.btn_refresh = QPushButton("🔄 Refresh List")
+        self.btn_refresh = QPushButton("Refresh List")
         self.btn_refresh.setFixedWidth(150)
         self.btn_refresh.setStyleSheet(f"""
             QPushButton {{
@@ -285,7 +286,7 @@ class SavedModelsUI(QWidget):
         """
         self.current_model_data = models_data 
         
-        # --- Cleanup Logic (Unchanged) ---
+        # --- Cleanup Logic ---
         items_to_remove = []
         for i in reversed(range(self.grid_layout.count())): 
             item = self.grid_layout.itemAt(i)
@@ -318,9 +319,8 @@ class SavedModelsUI(QWidget):
         current_dir = os.path.dirname(os.path.abspath(__file__))
         base_images_folder = os.path.join(current_dir, "images")
         
-        # Create a *copy* of the available thumbnails list and shuffle it
         shuffled_thumbnails = list(AVAILABLE_THUMBNAILS)
-        random.shuffle(shuffled_thumbnails) # <--- NEW: Shuffles the list
+        random.shuffle(shuffled_thumbnails)
         
         num_thumbnails = len(shuffled_thumbnails)
         # --- END PATH CALCULATION ---
@@ -331,21 +331,14 @@ class SavedModelsUI(QWidget):
             thumbnail_path = None
             
             # --- UPDATED ASSIGNMENT LOGIC (Random, Non-Repeating) ---
-            # Only assign a thumbnail if the model index is less than the number of available images.
             if index < num_thumbnails:
-                # Use the shuffled list to get a unique, random thumbnail
                 thumbnail_filename = shuffled_thumbnails[index] 
                 thumbnail_path = os.path.join(base_images_folder, thumbnail_filename)
                 
-                # Check if the file actually exists before passing the path
                 if not os.path.exists(thumbnail_path):
-                    # If the selected file doesn't exist, set path to None, which shows the blank box
-                    print(f"Warning: Thumbnail file not found: {thumbnail_path}") # <--- Helpful for debugging
+                    print(f"Warning: Thumbnail file not found: {thumbnail_path}")
                     thumbnail_path = None
             
-            # If index >= num_thumbnails, thumbnail_path remains None, showing the blank box.
-            # --- END UPDATED ASSIGNMENT LOGIC ---
-
             # Pass the thumbnail_path to the ModelTile constructor
             tile = ModelTile(model_id, name, date_info, thumbnail_path, self.tile_container)
             
@@ -364,10 +357,9 @@ class SavedModelsUI(QWidget):
         if col != 0:
             self.grid_layout.setColumnStretch(col, 1)
 
-
     def resizeEvent(self, event):
         """Recalculate the grid layout when the scroll area width changes."""
         super().resizeEvent(event)
         
         if self.current_model_data:
-             self.populate_tiles(self.current_model_data)
+            self.populate_tiles(self.current_model_data)
