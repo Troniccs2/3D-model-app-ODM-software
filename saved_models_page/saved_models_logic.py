@@ -6,7 +6,7 @@ import numpy as np
 import os
 from pyvistaqt import QtInteractor
 
-from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QMessageBox, QFileDialog
+from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QMessageBox, QFileDialog, QInputDialog, QApplication
 from PyQt5.QtCore import Qt, QDateTime, QCoreApplication
 
 # Import the new tile-based UI component
@@ -33,7 +33,6 @@ class SavedModelsPage(QWidget):
         
         # 2. Right Side: The 3D viewer (PyVista)
         self.viewer = QtInteractor(self)
-        # 🎯 CRITICAL FIX: Changed the background color from '#151525' (dark blue/purple) to 'black'
         self.viewer.set_background('black') 
         self.viewer.show_axes()
         main_layout.addWidget(self.viewer.interactor, stretch=3)
@@ -42,7 +41,7 @@ class SavedModelsPage(QWidget):
         self.ui.refresh_button_clicked.connect(self.populate_model_list)
         
         self.ui.tile_view_clicked.connect(self.load_selected_model_logic)
-        self.ui.tile_description_clicked.connect(self.show_description)
+        self.ui.tile_description_clicked.connect(self.show_description_dialog)
         self.ui.tile_export_clicked.connect(self.export_model_logic)
         self.ui.tile_delete_clicked.connect(self.delete_model_logic)
         
@@ -139,11 +138,63 @@ class SavedModelsPage(QWidget):
             except Exception as e:
                 QMessageBox.critical(self, "Delete Error", f"Failed to delete model: {e}")
 
-    def show_description(self, model_id: int):
-        """Shows model description/details."""
-        model_name, date_info = self.get_model_info_by_id(model_id)
-        QMessageBox.information(self, "Model Details", 
-            f"Model: {model_name}\nCreated: {date_info}\n\n[Display details retrieved from the database, e.g., model metadata, user notes.]")
+    # REVISED METHOD: Apply stylesheet to the input dialog
+    def show_description_dialog(self, model_id: int):
+        """Shows a dialog for the user to view and edit a model's description."""
+        model_name, _ = self.get_model_info_by_id(model_id)
+        current_description = self.db_manager.get_glb_file_description(model_id)
+
+        if model_name is None:
+            QMessageBox.warning(self, "Model Not Found", "The selected model could not be found.")
+            return
+
+        # Get the global application instance
+        app = QApplication.instance()
+        # Store the current stylesheet to restore it later
+        original_stylesheet = app.styleSheet()
+
+        # Apply a temporary stylesheet for the dialog
+        app.setStyleSheet("""
+            QInputDialog { 
+                background-color: #34495e; 
+                color: white; 
+            }
+            QInputDialog QLabel {
+                color: white;
+            }
+            QInputDialog QLineEdit, QInputDialog QTextEdit {
+                background-color: #2c3e50; 
+                color: white; 
+                border: 1px solid #7f8c8d;
+            }
+            QInputDialog QPushButton {
+                background-color: #3498db;
+                color: white;
+                border: none;
+                padding: 5px 10px;
+                border-radius: 4px;
+            }
+            QInputDialog QPushButton:hover {
+                background-color: #2980b9;
+            }
+        """)
+
+        # Use QInputDialog to get text input
+        new_description, ok = QInputDialog.getMultiLineText(
+            self,
+            f"Description for: {model_name}",
+            "Enter a description for your model:",
+            current_description
+        )
+        
+        # Restore the original stylesheet immediately after the dialog closes
+        app.setStyleSheet(original_stylesheet)
+
+        if ok:
+            if self.db_manager.update_glb_file_description(model_id, new_description):
+                QMessageBox.information(self, "Success", f"Description for '{model_name}' saved.")
+            else:
+                QMessageBox.critical(self, "Save Failed", "Could not save the description to the database.")
 
     def export_model_logic(self, model_id: int):
         """Handles exporting model data to a local file."""
@@ -177,7 +228,7 @@ class SavedModelsPage(QWidget):
             tm_scene = trimesh.load(file_obj=model_stream, file_type='glb', force='scene')
             
             if not tm_scene.geometry:
-                 raise ValueError("GLB data loaded but contains no mesh geometry.")
+                raise ValueError("GLB data loaded but contains no mesh geometry.")
             
             self.viewer.reset_camera()
             
@@ -188,11 +239,11 @@ class SavedModelsPage(QWidget):
                     if tm_geometry.visual and tm_geometry.visual.uv is not None and \
                        isinstance(tm_geometry.visual.material, trimesh.visual.material.PBRMaterial) and \
                        tm_geometry.visual.material.baseColorTexture is not None:
-                         pil_image = tm_geometry.visual.material.baseColorTexture
-                         texture_array = np.array(pil_image)
-                         self.viewer.add_mesh(pv_mesh, texture=texture_array, name=node_name, show_edges=False)
+                        pil_image = tm_geometry.visual.material.baseColorTexture
+                        texture_array = np.array(pil_image)
+                        self.viewer.add_mesh(pv_mesh, texture=texture_array, name=node_name, show_edges=False)
                     else:
-                         self.viewer.add_mesh(pv_mesh, color='lightgray', name=node_name, show_edges=True)
+                        self.viewer.add_mesh(pv_mesh, color='lightgray', name=node_name, show_edges=True)
             
             self.viewer.camera_set = True
             self.viewer.show()
