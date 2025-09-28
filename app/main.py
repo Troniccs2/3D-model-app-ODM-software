@@ -10,8 +10,8 @@ from PyQt5.QtCore import Qt, QCoreApplication, pyqtSignal
 from PyQt5.QtGui import QPixmap, QCursor
 
 # Ensure your imports match your file structure:
-from db_manager import DBManager
-from pages import WelcomePage, LoginPage, SignupPage
+from app.db_manager import DBManager
+from app.pages import WelcomePage, LoginPage, SignupPage
 from home_page.home import HomePage
 from viewer_page.viewer_logic import GLBViewerApp
 from saved_models_page.saved_models_logic import SavedModelsPage
