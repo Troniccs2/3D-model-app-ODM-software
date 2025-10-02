@@ -45,78 +45,124 @@
 #         video.release()
 #         print(f"Saved {saved} frames to {output_folder}")
 
-
+# app/tools/video_to_frames.py
+from __future__ import annotations
+import argparse, json, math, sys
+from pathlib import Path
 import cv2
-import os
-import math
-import sys
 
-# Folder where videos are stored
-video_folder = r"C:\Users\ferre\OneDrive - belgiumcampus.ac.za\PRJ381\Video_To_Image"
+from app.paths import DATASETS_DIR, VIDEOS_DIR
+from app.db_manager import DBManager
 
-# Base path where frames should be saved
-base_output_folder = r"C:\Users\ferre\OneDrive - belgiumcampus.ac.za\PRJ381\ODM\datasets"
-
-# Target number of frames per video
-frames_to_extract = 600
-
-def print_progress(current, total, prefix="Frames", bar_length=40):
-    """Draws a simple progress bar"""
-    progress = current / max(total, 1)
-    blocks = int(bar_length * progress)
-    sys.stdout.write(
-        f"\r{prefix}: [{'#' * blocks}{'-' * (bar_length - blocks)}] {current}/{total}"
-    )
+def progress(i, total, prefix="Frames", width=40):
+    frac = 0 if total <= 0 else min(i / max(total,1), 1.0)
+    blocks = int(frac * width)
+    sys.stdout.write(f"\r{prefix}: [{'#'*blocks}{'-'*(width-blocks)}] {i}/{total}")
     sys.stdout.flush()
 
-# Loop through all video files
-for filename in os.listdir(video_folder):
-    if filename.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
-        video_path = os.path.join(video_folder, filename)
-        video_name = os.path.splitext(filename)[0]
-        output_folder = os.path.join(base_output_folder, video_name, "images")
+def ensure_scene_dirs(scene_dir: Path) -> Path:
+    (scene_dir / "images").mkdir(parents=True, exist_ok=True)
+    (scene_dir / "odm_outputs").mkdir(exist_ok=True)
+    (scene_dir / "qgis").mkdir(exist_ok=True)
+    return scene_dir / "images"
 
-        print(f"\nProcessing: {filename}")
-        os.makedirs(output_folder, exist_ok=True)
+def extract_from_video(
+    video_path: Path,
+    images_dir: Path,
+    frames: int | None = 600,
+    fps_target: float | None = None,
+) -> int:
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened(): raise RuntimeError(f"Failed to open {video_path}")
 
-        video = cv2.VideoCapture(video_path)
-        if not video.isOpened():
-            print(f"Failed to open {filename}")
-            continue
+    fps = cap.get(cv2.CAP_PROP_FPS) or 0
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    duration = (total / fps) if fps > 0 else 0
 
-        fps = video.get(cv2.CAP_PROP_FPS)
-        total_frames = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
-        duration = total_frames / fps if fps > 0 else 0
+    if fps_target and fps_target > 0:
+        interval = max(1, int(round(fps / fps_target))) if fps > 0 else 1
+        target = math.ceil(duration * fps_target) if duration > 0 else total // interval or 1
+    else:
+        target = frames or 600
+        fps_target = math.ceil(target / duration) if duration > 0 else 1
+        interval = max(1, int(round(fps / fps_target))) if fps > 0 else 1
 
-        if duration <= 0:
-            print("⚠ Could not determine video duration.")
-            video.release()
-            continue
-
-        fps_to_capture = math.ceil(frames_to_extract / duration)
-        frame_interval = max(1, int(round(fps / fps_to_capture)))
-
-        count = 0
-        saved = 0
-        while True:
-            ret, frame = video.read()
-            if not ret:
+    saved = 0
+    idx = 0
+    while True:
+        ok, frame = cap.read()
+        if not ok: break
+        if idx % interval == 0:
+            out_name = f"frame_{saved:05d}.jpg"
+            cv2.imwrite(str(images_dir / out_name), frame)
+            saved += 1
+            progress(saved, target)
+            if frames and saved >= target:
                 break
-            if count % frame_interval == 0:
-                frame_filename = f"frame_{saved:05d}.jpg"
-                frame_path = os.path.join(output_folder, frame_filename)
-                cv2.imwrite(frame_path, frame)
-                saved += 1
+        idx += 1
+    cap.release()
+    sys.stdout.write("\n")
+    return saved
 
-                # Update progress bar when saving
-                print_progress(saved, frames_to_extract)
+def register_scene(scene_name: str, saved: int, source: Path):
+    db = DBManager()
+    scene_dir = DATASETS_DIR / scene_name
+    db.upsert_scene(scene_name, str(scene_dir))
+    db.set_scene_status(scene_name, "extracted")
+    db.add_asset(scene_name, "image", f"{scene_name}/images", label=f"{saved} frames")
+    db.log(None, "extract_frames", scene_name, "ok", f"saved={saved} source={source.name}")
+    # metadata (optional)
+    meta = {
+        "source_video": str(source),
+        "saved_frames": saved,
+        "options": {"frames": saved}
+    }
+    (scene_dir / "metadata.json").write_text(json.dumps(meta, indent=2))
 
-                if saved >= frames_to_extract:
-                    break
-            count += 1
+def process(input_path: Path, frames: int | None, fps: float | None, scene: str | None):
+    if input_path.is_file():
+        videos = [input_path]
+    elif input_path.is_dir():
+        videos = [p for p in input_path.iterdir() if p.suffix.lower() in {".mp4",".mov",".avi",".mkv"}]
+    else:
+        raise FileNotFoundError(f"Not a file/folder: {input_path}")
 
-        video.release()
-        print(f"\n✅ Saved {saved} frames to {output_folder}")
+    for v in videos:
+        scene_name = scene or v.stem
+        images_dir = ensure_scene_dirs(DATASETS_DIR / scene_name)
+        print(f"\nProcessing: {v.name} → {images_dir}")
+        saved = extract_from_video(v, images_dir, frames=frames, fps_target=fps)
+        register_scene(scene_name, saved, v)
+        print(f"✅ Saved {saved} frames → {images_dir}")
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Extract frames for WebODM datasets.")
+    ap.add_argument("--input", "-i", type=str, default=str(VIDEOS_DIR),
+                    help="Video file or folder (default: input_videos)")
+    ap.add_argument("--frames", type=int, help="Approx frames per video (e.g., 600)")
+    ap.add_argument("--fps", type=float, help="Extract at fixed FPS (e.g., 8)")
+    ap.add_argument("--scene", type=str, help="Force scene name (default: video file name)")
+    args = ap.parse_args(argv)
+    process(Path(args.input).resolve(), args.frames, args.fps, args.scene)
+
+if __name__ == "__main__":
+    main()
+
+# # whole folder of videos
+# python -m app.tools.video_to_frames --input input_videos --frames 600
+
+# # single file with a custom scene name
+# python -m app.tools.video_to_frames --input "input_videos/scene1.mp4" --frames 800 --scene Accident_A01
+
+# # extract by FPS instead of target count
+# python -m app.tools.video_to_frames --input input_videos --fps 8
+
+
+
+
+
+
+
 
 
 

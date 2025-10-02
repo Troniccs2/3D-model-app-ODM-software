@@ -1,6 +1,8 @@
 import sys
 import os
 import bcrypt
+from app.paths import PROFILES_DIR
+
 
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QStackedWidget, QMessageBox,
@@ -9,14 +11,14 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt, QCoreApplication, pyqtSignal
 from PyQt5.QtGui import QPixmap, QCursor
 
-# Ensure your imports match your file structure:
-from app.db_manager import DBManager
-from app.pages import WelcomePage, LoginPage, SignupPage
-from home_page.home import HomePage
-from viewer_page.viewer_logic import GLBViewerApp
-from saved_models_page.saved_models_logic import SavedModelsPage
-from admin_page.admin_logic import AdminPage
-from account_page.account import MyAccountPage 
+from app.pages import WelcomePage, LoginPage, SignupPage  # if you still use these
+
+from app.ui.home_page.home import HomePage
+from app.ui.account_page.account import MyAccountPage
+from app.ui.admin_page.admin_logic import AdminPage
+from app.ui.viewer_page.viewer_logic import Viewer
+from app.ui.saved_models_page.saved_models_ui import SavedModelsPage
+
 
 # Corrected path for imports (Necessary if running from a parent directory)
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -385,7 +387,7 @@ class MainWindow(QMainWindow):
     
     def get_profile_image_path(self):
         """Standardized path for the user's avatar."""
-        return os.path.join("profiles", f"{self.user_id}_avatar.png")
+        return str(PROFILES_DIR / f"{self.user_id}_avatar.png")
 
     def load_profile_image(self):
         """Checks for the profile image and updates the NavBar display."""

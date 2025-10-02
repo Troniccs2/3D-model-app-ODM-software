@@ -1,58 +1,63 @@
-setlocal enabledelayedexpansion
+@echo off
+setlocal EnableDelayedExpansion
 
-REM --- Try PATH first ---
-for /f "delims=" %%i in ('where python 2^>nul') do (
-    set "PYTHON=%%i"
-    goto found
-)
+REM ===== locate python =====
+for /f "delims=" %%i in ('where python 2^>nul') do ( set "PYTHON=%%i" & goto :py_found )
+for /f "delims=" %%i in ('where py 2^>nul')     do ( set "PYTHON=%%i" & goto :py_found )
 
-for /f "delims=" %%i in ('where py 2^>nul') do (
-    set "PYTHON=%%i"
-    goto found
-)
-
-REM --- If not in PATH, search common install locations ---
-set "searchPaths=C:\Users\%USERNAME%\AppData\Local\Programs\Python C:\Program Files\Python C:\Program Files (x86)\Python C:\Program Files (x86)\Microsoft Visual Studio\Shared"
-
-for %%d in (%searchPaths%) do (
-    if exist "%%d" (
-        for /r "%%d" %%f in (python.exe) do (
-            set "PYTHON=%%f"
-            goto found
-        )
-    )
-)
-
-echo Python could not be found on this system.
+echo [ERR] Python not found on PATH.
+echo       Install Python and try again.
 pause
 exit /b 1
 
-:found
-echo Using Python at: !PYTHON!
+:py_found
+echo [OK ] Using Python: %PYTHON%
 
-REM --- Create and activate a virtual environment ---
-"!PYTHON!" -m venv venv
-if not exist "venv\Scripts\activate.bat" (
-    echo Virtual environment could not be created.
+REM ===== create venv if needed =====
+if not exist "venv\Scripts\python.exe" (
+    echo [SET] Creating virtual environment...
+    "%PYTHON%" -m venv venv
+    if errorlevel 1 (
+        echo [ERR] Failed to create venv.
+        pause
+        exit /b 1
+    )
+)
+
+REM ===== activate venv =====
+call "venv\Scripts\activate.bat"
+if errorlevel 1 (
+    echo [ERR] Failed to activate venv.
     pause
     exit /b 1
 )
-call "venv\Scripts\activate.bat"
 
-echo Virtual environment 'venv' has been activated.
+REM ===== upgrade pip (first time only marker) =====
+if not exist ".venv_bootstrapped" (
+    echo [SET] Upgrading pip...
+    python -m pip install --upgrade pip
 
-REM --- Run main script and install dependencies inside the venv ---
-"!PYTHON!" "%~dp0main.py"
+    REM fix filename if needed
+    if exist "requirments.txt" ren "requirments.txt" "requirements.txt"
+
+    if exist "requirements.txt" (
+        echo [SET] Installing requirements...
+        python -m pip install -r requirements.txt
+    ) else (
+        echo [WARN] requirements.txt not found; continuing without base deps.
+    )
+
+    REM optional: extras for your team
+    REM python -m pip install trimesh pyvista pyvistaqt
+
+    echo bootstrapped> ".venv_bootstrapped"
+)
+
+REM ===== run the app (module form) =====
+echo [RUN] Starting application...
+python -m app.main
+set "EXITCODE=%ERRORLEVEL%"
+
+echo [INFO] App exited with code %EXITCODE%.
 pause
-echo off
-
-echo Upgrading pip...
-python -m pip install --upgrade pip
-
-echo Installing requirements from requirments.txt...
-python -m pip install -r requirments.txt
-
-echo Installing PyQt5, trimesh, pyvista, and pyvistaqt...
-python -m pip install PyQt5 trimesh pyvista pyvistaqt
-
-pause
+exit /b %EXITCODE%

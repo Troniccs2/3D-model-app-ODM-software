@@ -2,6 +2,7 @@ import sqlite3
 import bcrypt
 import os
 import datetime
+from app.paths import DB_PATH
 
 class DBManager:
     def __init__(self, db_name='app.db'):

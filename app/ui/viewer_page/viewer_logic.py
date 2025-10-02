@@ -15,7 +15,7 @@ from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QRect
 from PyQt5.QtGui import QFont, QColor, QIcon, QPixmap
 
 # Ensure the odm_logic.py file is accessible
-from odm.odm_logic import ODMProcessor
+from app.odm.odm_logic import ODMProcessor
 
 TARGET_GLB_FILENAME = 'odm_textured_model_geo.glb'
 DEFAULT_START_FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -234,21 +234,25 @@ class GLBViewerApp(QWidget):
         model_path = os.path.join(self.selected_glb_folder, 'odm_texturing', TARGET_GLB_FILENAME)
         self.load_model_from_file(model_path)
 
-    def start_odm_process(self):
-        if not os.path.isdir(self.selected_images_folder):
-            QMessageBox.critical(self, "Invalid Path", "Please select a valid folder containing images/videos.")
-            return
+from app.odm.odm_logic import run_odm_for_scene
 
-        self.progress_bar.setVisible(True)
-        self.create_model_button.setEnabled(False)
-        self.display_model_button.setEnabled(False)
-        self.save_button.setEnabled(False)
-        
-        self.odm_thread = ODMProcessor(self.selected_images_folder)
-        self.odm_thread.progress_updated.connect(self.update_progress_bar)
-        self.odm_thread.processFinished.connect(self.on_odm_finished)
-        self.odm_thread.processError.connect(self.on_odm_error)
-        self.odm_thread.start()
+def start_odm_process(self):
+    if not os.path.isdir(self.selected_images_folder):
+        QMessageBox.critical(self, "Invalid Path", "Please select a valid folder containing images/videos.")
+        return
+
+    self.progress_bar.setVisible(True)
+    self.create_model_button.setEnabled(False)
+    self.display_model_button.setEnabled(False)
+    self.save_button.setEnabled(False)
+
+    scene_name = os.path.basename(self.selected_images_folder)  # use folder name as scene
+    try:
+        run_odm_for_scene(scene_name)
+        self.on_odm_finished(str((self.selected_images_folder)))  # or pass path to created GLB
+    except Exception as e:
+        self.on_odm_error(str(e))
+
 
     def update_progress_bar(self, value):
         self.progress_bar.setValue(value)
@@ -396,3 +400,72 @@ class GLBViewerApp(QWidget):
 
             self.maximize_viewer_button.setText("Maximize Viewer")
             self.viewer_maximized = False
+            # ---- add near the top if not present ----
+from pathlib import Path
+import traceback
+
+# If you’re using PyQt5:
+from PyQt5.QtCore import QThread, pyqtSignal
+
+# If you’re using PySide6 instead, comment the PyQt5 import above and use:
+# from PySide6.QtCore import QThread, Signal as pyqtSignal
+
+
+# ---- existing function you already have (called by the thread) ----
+# def run_odm_for_scene(scene_name: str, use_batch: bool = True, docker_image: str = "opendronemap/odm", extra_args=None) -> None:
+#     ...
+
+
+# ---- NEW: threaded wrapper expected by viewer_logic.py ----
+class ODMProcessor(QThread):
+    """
+    Background ODM runner used by the Viewer page.
+    Signals (match viewer_logic expectations):
+      - progress_updated(int)
+      - processFinished(str)   -> path to a generated file (e.g., mesh.glb)
+      - processError(str)      -> error message
+    """
+    progress_updated = pyqtSignal(int)
+    processFinished = pyqtSignal(str)
+    processError = pyqtSignal(str)
+
+    def __init__(self, images_folder: str):
+        super().__init__()
+        self.images_folder = Path(images_folder)
+
+    def _scene_name_from_images(self) -> str:
+        # If user selected ".../datasets/<scene>/images", use parent folder name (<scene>).
+        if self.images_folder.name.lower() == "images":
+            return self.images_folder.parent.name
+        # If they selected the scene folder itself, use it.
+        return self.images_folder.name
+
+    def run(self):
+        try:
+            scene_name = self._scene_name_from_images()
+
+            # crude progress hints (we can’t easily read docker’s progress)
+            self.progress_updated.emit(5)
+            run_odm_for_scene(scene_name)   # <-- your real processing
+            self.progress_updated.emit(95)
+
+            # try to locate a viewer-friendly output to return
+            scene_dir = Path(__file__).resolve().parents[2] / "datasets" / scene_name / "odm_outputs"
+            # prefer GLB, else OBJ, else orthophoto
+            candidates = ["mesh.glb", "odm_textured_model.glb", "odm_textured_model.obj",
+                            "orthophoto.tif", "odm_orthophoto.tif"]
+            out_path = ""
+            for fname in candidates:
+                fp = scene_dir / fname
+                if fp.exists():
+                    out_path = str(fp)
+                    break
+
+            self.progress_updated.emit(100)
+            # emit something even if we didn’t find a file; the UI can just refresh
+            self.processFinished.emit(out_path or str(scene_dir))
+
+        except Exception as e:
+            # Send a clean message back to the UI
+            msg = "".join(traceback.format_exception_only(type(e), e)).strip()
+            self.processError.emit(msg)

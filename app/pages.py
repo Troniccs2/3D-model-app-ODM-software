@@ -7,23 +7,28 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtGui import QFont, QPixmap, QPalette, QBrush
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from app.paths import BG_DIR
+
+
 
 class WelcomePage(QWidget):
     goto_login_signal = pyqtSignal()
     goto_signup_signal = pyqtSignal()
 
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        
-        background_path = os.path.join(os.path.dirname(__file__), "images", "welcome.jpg")
-        if os.path.exists(background_path):
+    def __init__(self):
+        super().__init__()
+
+        # Define background path properly
+        background_path = BG_DIR / "welcome.jpg"   
+
+        if background_path.exists():
             palette = self.palette()
-            pixmap = QPixmap(background_path)
+            pixmap = QPixmap(str(background_path))
             scaled_pixmap = pixmap.scaled(self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
-            
             palette.setBrush(QPalette.Background, QBrush(scaled_pixmap))
             self.setPalette(palette)
             self.setAutoFillBackground(True)
+
         
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
