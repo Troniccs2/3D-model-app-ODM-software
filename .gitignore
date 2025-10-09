@@ -9,3 +9,4 @@ __pycache__/
 
 # VS Code settings (optional, but good practice)
 .vscode/
+.VS

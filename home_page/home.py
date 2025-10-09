@@ -1,7 +1,8 @@
 import sys
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QHBoxLayout, QFrame
-from PyQt5.QtGui import QFont, QColor, QPixmap
+from PyQt5.QtGui import QFont, QPixmap
 from PyQt5.QtCore import Qt, pyqtSignal
+
 
 class HomePage(QWidget):
 
@@ -10,129 +11,135 @@ class HomePage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet("background-color: rgb(15, 25, 45); color: rgb(200, 220, 255);")
+
+        # Make sure this widget never paints an opaque background
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet("background: transparent; color: #E8F0FF;")
 
         main_layout = QVBoxLayout(self)
         main_layout.setAlignment(Qt.AlignTop)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(15)
+        main_layout.setContentsMargins(24, 16, 24, 24)
+        main_layout.setSpacing(24)
 
-        # Top Section (Welcoming Text)
+        # Top “hero” panel (translucent so the global background shows through)
         top_frame = QFrame()
-        top_frame.setFrameShape(QFrame.StyledPanel)
-        top_frame.setStyleSheet("background-color: rgb(15, 25, 45); padding: 50px; border: none;")
+        top_frame.setStyleSheet("""
+            QFrame {
+                background-color: rgba(0, 0, 0, 0.45);
+                border: 1px solid rgba(255,255,255,0.10);
+                border-radius: 14px;
+                padding: 36px;
+            }
+        """)
         top_layout = QVBoxLayout(top_frame)
         top_layout.setAlignment(Qt.AlignCenter)
-        
-        # Welcoming Text
-        welcome_title = QLabel("Welcome to the Home Page!")
-        welcome_title.setFont(QFont("Arial", 24, QFont.Bold))
-        welcome_title.setStyleSheet("color: #3498db;")
-        top_layout.addWidget(welcome_title)
-        
-        # Welcoming Description
-        welcome_desc = QLabel("Choose one of the options below to get started.")
-        welcome_desc.setFont(QFont("Arial", 14))
-        welcome_desc.setStyleSheet("color: rgb(200, 220, 255);")
-        top_layout.addWidget(welcome_desc)
-        
+
+        title = QLabel("Welcome to the Home Page!")
+        title.setFont(QFont("Arial", 28, QFont.Bold))
+        title.setStyleSheet("color: #4CB3FF; background: transparent;")
+        top_layout.addWidget(title)
+
+        desc = QLabel("Choose one of the options below to get started.")
+        desc.setFont(QFont("Arial", 14))
+        desc.setStyleSheet("color: #DDE8FF; background: transparent;")
+        desc.setAlignment(Qt.AlignCenter)
+        top_layout.addWidget(desc)
+
         main_layout.addWidget(top_frame)
 
-        # Bottom Section (Two Card Containers)
-        bottom_layout = QHBoxLayout()
-        bottom_layout.setAlignment(Qt.AlignCenter)
-        bottom_layout.setSpacing(20)
+        # Card row (two translucent cards)
+        row = QHBoxLayout()
+        row.setAlignment(Qt.AlignCenter)
+        row.setSpacing(24)
 
-        # Left Card (Add New Model)
-        left_card = QFrame()
-        left_card.setFrameShape(QFrame.StyledPanel)
-        left_card.setStyleSheet("background-color: rgb(150, 150, 180); border: 2px solid rgb(120, 120, 150);")
-        left_card_layout = QHBoxLayout(left_card)
-        
-        # Left Text/Button Section
-        left_text_button_frame = QFrame()
-        left_text_button_frame.setStyleSheet("background-color: rgb(135, 180, 255); border: none; padding: 10px;")
-        left_text_button_layout = QVBoxLayout(left_text_button_frame)
-        left_text_button_layout.setAlignment(Qt.AlignCenter)
-        left_text_button_layout.setSpacing(10)
-        
-        # Add New Model Text
-        add_model_title = QLabel("Add New Model")
-        add_model_title.setFont(QFont("Arial", 14, QFont.Bold))
-        add_model_title.setAlignment(Qt.AlignCenter)
-        add_model_title.setStyleSheet("color: black;")
-        left_text_button_layout.addWidget(add_model_title)
+        card_style = """
+            QFrame {
+                background-color: rgba(0, 0, 0, 0.38);
+                border: 1px solid rgba(255,255,255,0.08);
+                border-radius: 14px;
+            }
+            QLabel { background: transparent; color: #EAF2FF; }
+            QPushButton {
+                background-color: #0078D7; color: white; border-radius: 10px;
+                padding: 10px 18px; font-weight: 600;
+            }
+            QPushButton:hover { background-color: #1E90FF; }
+        """
 
-        # Add New Model Description
-        add_model_desc = QLabel("Create a new 3D model by uploading your images or video")
-        add_model_desc.setFont(QFont("Arial", 10))
-        add_model_desc.setAlignment(Qt.AlignCenter)
-        add_model_desc.setStyleSheet("color: #444;")
-        add_model_desc.setWordWrap(True)
-        left_text_button_layout.addWidget(add_model_desc)
+        # Left card
+        left = QFrame()
+        left.setStyleSheet(card_style)
+        left_layout = QHBoxLayout(left)
+        left_layout.setContentsMargins(16, 16, 16, 16)
+        left_layout.setSpacing(16)
 
-        # Add New Model Button
-        add_model_button = QPushButton("Add")
-        add_model_button.setFont(QFont("Arial", 12))
-        add_model_button.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border-radius: 5px; padding: 10px;")
-        add_model_button.clicked.connect(self.viewer_clicked.emit)
-        left_text_button_layout.addWidget(add_model_button, alignment=Qt.AlignCenter)
-        
-        left_card_layout.addWidget(left_text_button_frame)
-        
-        # Left Image Section
-        left_image_label = QLabel()
-        left_image_label.setStyleSheet("background-color: rgb(25, 40, 55); border: none;")
-        # A placeholder for an actual image
-        left_image_label.setPixmap(QPixmap("home_page/images/Castle.png").scaled(200, 200, Qt.KeepAspectRatio))
-        left_card_layout.addWidget(left_image_label)
-        
-        bottom_layout.addWidget(left_card)
-        
-        # Right Card (View All Models)
-        right_card = QFrame()
-        right_card.setFrameShape(QFrame.StyledPanel)
-        right_card.setStyleSheet("background-color: rgb(150, 150, 180); border: 2px solid rgb(120, 120, 150);")
-        right_card_layout = QHBoxLayout(right_card)
-        
-        # Right Text/Button Section
-        right_text_button_frame = QFrame()
-        right_text_button_frame.setStyleSheet("background-color: rgb(135, 180, 255); border: none; padding: 10px;")
-        right_text_button_layout = QVBoxLayout(right_text_button_frame)
-        right_text_button_layout.setAlignment(Qt.AlignCenter)
-        right_text_button_layout.setSpacing(10)
-        
-        # View All Models Text
-        view_models_title = QLabel("View all Models")
-        view_models_title.setFont(QFont("Arial", 14, QFont.Bold))
-        view_models_title.setAlignment(Qt.AlignCenter)
-        view_models_title.setStyleSheet("color: black;")
-        right_text_button_layout.addWidget(view_models_title)
+        left_text = QFrame()
+        left_text.setStyleSheet("background: transparent;")
+        lt = QVBoxLayout(left_text)
+        lt.setAlignment(Qt.AlignCenter)
+        lt.setSpacing(10)
 
-        # View All Models Description
-        view_models_desc = QLabel("View all your previous models created")
-        view_models_desc.setFont(QFont("Arial", 10))
-        view_models_desc.setAlignment(Qt.AlignCenter)
-        view_models_desc.setStyleSheet("color: #444;")
-        view_models_desc.setWordWrap(True)
-        right_text_button_layout.addWidget(view_models_desc)
+        add_title = QLabel("Add New Model")
+        add_title.setFont(QFont("Arial", 16, QFont.Bold))
+        lt.addWidget(add_title)
 
-        # View All Models Button
-        view_models_button = QPushButton("View")
-        view_models_button.setFont(QFont("Arial", 12))
-        view_models_button.setStyleSheet("background-color: rgb(0, 120, 215); color: white; border-radius: 5px; padding: 10px;")
-        view_models_button.clicked.connect(self.saved_models_clicked.emit)
-        right_text_button_layout.addWidget(view_models_button, alignment=Qt.AlignCenter)
-        
-        right_card_layout.addWidget(right_text_button_frame)
-        
-        # Right Image Section
-        right_image_label = QLabel()
-        right_image_label.setStyleSheet("background-color: rgb(25, 40, 55); border: none;")
-        # A placeholder for an actual image
-        right_image_label.setPixmap(QPixmap("home_page/images/Arm.png").scaled(200, 200, Qt.KeepAspectRatio))
-        right_card_layout.addWidget(right_image_label)
-        
-        bottom_layout.addWidget(right_card)
-        
-        main_layout.addLayout(bottom_layout)
+        add_desc = QLabel("Create a new 3D model by uploading your images or video")
+        add_desc.setFont(QFont("Arial", 10))
+        add_desc.setWordWrap(True)
+        add_desc.setAlignment(Qt.AlignCenter)
+        lt.addWidget(add_desc)
+
+        add_btn = QPushButton("Add")
+        add_btn.setFont(QFont("Arial", 12))
+        add_btn.clicked.connect(self.viewer_clicked.emit)
+        lt.addWidget(add_btn, alignment=Qt.AlignCenter)
+
+        left_layout.addWidget(left_text, 1)
+
+        left_img = QLabel()
+        left_img.setStyleSheet("background: transparent;")
+        left_img.setPixmap(QPixmap("home_page/images/Castle.png").scaled(200, 200, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        left_layout.addWidget(left_img)
+
+        row.addWidget(left)
+
+        # Right card
+        right = QFrame()
+        right.setStyleSheet(card_style)
+        right_layout = QHBoxLayout(right)
+        right_layout.setContentsMargins(16, 16, 16, 16)
+        right_layout.setSpacing(16)
+
+        right_text = QFrame()
+        right_text.setStyleSheet("background: transparent;")
+        rt = QVBoxLayout(right_text)
+        rt.setAlignment(Qt.AlignCenter)
+        rt.setSpacing(10)
+
+        view_title = QLabel("View all Models")
+        view_title.setFont(QFont("Arial", 16, QFont.Bold))
+        rt.addWidget(view_title)
+
+        view_desc = QLabel("View all your previous models created")
+        view_desc.setFont(QFont("Arial", 10))
+        view_desc.setWordWrap(True)
+        view_desc.setAlignment(Qt.AlignCenter)
+        rt.addWidget(view_desc)
+
+        view_btn = QPushButton("View")
+        view_btn.setFont(QFont("Arial", 12))
+        view_btn.clicked.connect(self.saved_models_clicked.emit)
+        rt.addWidget(view_btn, alignment=Qt.AlignCenter)
+
+        right_layout.addWidget(right_text, 1)
+
+        right_img = QLabel()
+        right_img.setStyleSheet("background: transparent;")
+        right_img.setPixmap(QPixmap("home_page/images/Arm.png").scaled(200, 200, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        right_layout.addWidget(right_img)
+
+        row.addWidget(right)
+
+        main_layout.addLayout(row)
+
+

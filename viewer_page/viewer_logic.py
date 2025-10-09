@@ -30,45 +30,53 @@ class GLBViewerApp(QWidget):
         self.odm_thread = None
         self.viewer_maximized = False
 
-        self.setStyleSheet("background-color: #2c3e50; color: #ecf0f1; font-family: Arial;")
+        # PAGE: fully transparent; let MainWindow's global background show through
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet("background: transparent; color: #EAF2FF; font-family: Arial;")
 
+        # --- Header ---
         self.title_label = QLabel("3D Model Tool")
         self.title_label.setFont(QFont("Arial", 28, QFont.Bold))
-        self.title_label.setStyleSheet("color: #3498db;")
+        self.title_label.setStyleSheet("color: #4CB3FF; background: transparent;")
 
+        # --- Source pickers (translucent panels) ---
         self.source_box = self._create_file_selector_box("Image/Video Source", self.browse_source_folder)
         self.glb_box = self._create_file_selector_box("3D Model Source", self.browse_glb_folder)
         
+        # --- Action buttons ---
         self.create_model_button = self._create_styled_button("Create 3D Model", self.start_odm_process)
         self.display_model_button = self._create_styled_button("Display 3D Model", self.display_model)
         self.create_model_button.setEnabled(False)
         self.display_model_button.setEnabled(False)
 
+        # --- Progress ---
         self.progress_bar = QProgressBar(self)
         self.progress_bar.setValue(0)
         self.progress_bar.setVisible(False)
         self.progress_bar.setStyleSheet("""
             QProgressBar {
-                border: 1px solid #34495e;
-                border-radius: 5px;
+                border: 1px solid rgba(255,255,255,0.12);
+                border-radius: 8px;
                 text-align: center;
-                background-color: #34495e;
-                color: #ecf0f1;
+                background-color: rgba(0,0,0,0.35);
+                color: #EAF2FF;
+                padding: 4px;
             }
             QProgressBar::chunk {
                 background-color: #3498db;
-                border-radius: 4px;
+                border-radius: 6px;
             }
         """)
 
+        # --- Viewer panel (translucent frame; the render area can be black/white) ---
         self.viewer_frame = QFrame()
         self.viewer_frame.setFrameShape(QFrame.StyledPanel)
         self.viewer_frame.setFrameShadow(QFrame.Sunken)
         self.viewer_frame.setStyleSheet("""
             QFrame {
-                border: 1px solid #34495e;
-                border-radius: 10px;
-                background-color: #1a2330;
+                border: 1px solid rgba(255,255,255,0.12);
+                border-radius: 12px;
+                background-color: rgba(0,0,0,0.38);
             }
         """)
 
@@ -77,16 +85,17 @@ class GLBViewerApp(QWidget):
         self.viewer.camera_light = True
         self.viewer.show_axes()
 
+        # --- Footer controls ---
         self.save_button = self._create_styled_button("Save", self.save_displayed_model_dialog)
         self.save_button.setEnabled(False)
         
         self.maximize_viewer_button = self._create_styled_button("Maximize Viewer", self.toggle_viewer_maximize)
-        
         self.background_button = self._create_styled_button("Background Color", self.show_background_menu)
 
+        # --- Layout ---
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setSpacing(20)
-        self.main_layout.setContentsMargins(40, 40, 40, 40)
+        self.main_layout.setContentsMargins(24, 24, 24, 24)
 
         header_layout = QHBoxLayout()
         header_layout.addStretch()
@@ -95,7 +104,7 @@ class GLBViewerApp(QWidget):
         self.main_layout.addLayout(header_layout)
 
         self.controls_layout = QHBoxLayout()
-        self.controls_layout.setSpacing(30)
+        self.controls_layout.setSpacing(20)
         self.controls_layout.addWidget(self.source_box, 1)
         self.controls_layout.addWidget(self.glb_box, 1)
         self.main_layout.addLayout(self.controls_layout)
@@ -108,9 +117,9 @@ class GLBViewerApp(QWidget):
         self.main_layout.addLayout(self.button_layout)
         
         self.main_layout.addWidget(self.progress_bar)
-        
+
         viewer_frame_layout = QVBoxLayout(self.viewer_frame)
-        viewer_frame_layout.setContentsMargins(5,5,5,5)
+        viewer_frame_layout.setContentsMargins(6, 6, 6, 6)
         viewer_frame_layout.addWidget(self.viewer.interactor)
         self.main_layout.addWidget(self.viewer_frame, 1)
         
@@ -127,26 +136,29 @@ class GLBViewerApp(QWidget):
     def _create_file_selector_box(self, title, callback):
         box_widget = QWidget()
         box_widget.setMinimumSize(250, 100)
+        # translucent container — remove visible border outline
+        box_widget.setAttribute(Qt.WA_StyledBackground, True)
         box_widget.setStyleSheet("""
             QWidget {
-                border: 1px solid #34495e;
-                border-radius: 8px;
-                background-color: #34495e;
+                border: none;                         /* <-- minor change: no outer border */
+                border-radius: 10px;
+                background-color: rgba(0,0,0,0.35);   /* keep the glassy panel */
             }
         """)
         
         layout = QVBoxLayout(box_widget)
-        layout.setSpacing(5)
+        layout.setSpacing(6)
+        layout.setContentsMargins(12, 12, 12, 12)
         
         title_label = QLabel(title)
         title_label.setAlignment(Qt.AlignCenter)
         title_label.setFont(QFont("Arial", 11, QFont.Bold))
-        title_label.setStyleSheet("color: #bdc3c7;")
+        title_label.setStyleSheet("color: #CFE6FF; background: transparent;")
 
         path_label = QLabel("No folder selected.")
         path_label.setAlignment(Qt.AlignCenter)
         path_label.setFont(QFont("Arial", 9))
-        path_label.setStyleSheet("color: #7f8c8d;")
+        path_label.setStyleSheet("color: #A9B6C5; background: transparent;")
         
         browse_button = QPushButton("Browse")
         browse_button.setFixedSize(100, 30)
@@ -155,7 +167,8 @@ class GLBViewerApp(QWidget):
                 background-color: #3498db;
                 color: white;
                 border: none;
-                border-radius: 5px;
+                border-radius: 8px;
+                padding: 6px 12px;
                 font-weight: bold;
             }
             QPushButton:hover {
@@ -169,14 +182,11 @@ class GLBViewerApp(QWidget):
         button_layout.addWidget(browse_button)
         button_layout.addStretch()
 
-        layout.addStretch()
         layout.addWidget(title_label)
         layout.addWidget(path_label)
         layout.addLayout(button_layout)
-        layout.addStretch()
 
         box_widget.path_label = path_label
-        
         return box_widget
 
     def _create_styled_button(self, text, callback):
@@ -187,14 +197,12 @@ class GLBViewerApp(QWidget):
                 background-color: #3498db;
                 color: white;
                 border: none;
-                border-radius: 8px;
-                padding: 12px 25px;
+                border-radius: 10px;
+                padding: 12px 22px;
                 font-size: 14px;
                 font-weight: bold;
             }
-            QPushButton:hover {
-                background-color: #5dade2;
-            }
+            QPushButton:hover { background-color: #5dade2; }
             QPushButton:disabled {
                 background-color: #5d6d7e;
                 color: #aeb6bf;
@@ -202,13 +210,14 @@ class GLBViewerApp(QWidget):
         """)
         return button
 
+    # --- File selection ---
     def browse_source_folder(self):
         folder_path = QFileDialog.getExistingDirectory(self, "Select Images/Videos Folder", DEFAULT_START_FOLDER)
         if folder_path:
             self.selected_images_folder = folder_path
             self.create_model_button.setEnabled(True)
             self.source_box.path_label.setText(f"{os.path.basename(folder_path)}")
-            self.source_box.path_label.setStyleSheet("color: #3498db; font-weight: bold;")
+            self.source_box.path_label.setStyleSheet("color: #4CB3FF; font-weight: bold; background: transparent;")
             
     def browse_glb_folder(self):
         folder_path = QFileDialog.getExistingDirectory(self, "Select 3D Model Folder", DEFAULT_START_FOLDER)
@@ -218,14 +227,15 @@ class GLBViewerApp(QWidget):
             
             if os.path.exists(expected_glb_path):
                 self.display_model_button.setEnabled(True)
-                self.glb_box.path_label.setText(f"File found!")
-                self.glb_box.path_label.setStyleSheet("color: #2ecc71; font-weight: bold;")
+                self.glb_box.path_label.setText("File found!")
+                self.glb_box.path_label.setStyleSheet("color: #2ecc71; font-weight: bold; background: transparent;")
             else:
                 self.display_model_button.setEnabled(False)
                 self.glb_box.path_label.setText("File not found!")
-                self.glb_box.path_label.setStyleSheet("color: #e74c3c; font-weight: bold;")
+                self.glb_box.path_label.setStyleSheet("color: #e74c3c; font-weight: bold; background: transparent;")
                 QMessageBox.warning(self, "File Not Found", f"The GLB model '{TARGET_GLB_FILENAME}' was not found in the selected folder.")
     
+    # --- Display / ODM pipeline ---
     def display_model(self):
         if not self.selected_glb_folder:
             QMessageBox.warning(self, "No Folder Selected", "Please select a folder with the GLB model first.")
@@ -258,16 +268,13 @@ class GLBViewerApp(QWidget):
         self.progress_bar.setVisible(False)
         
         self.selected_glb_folder = os.path.dirname(os.path.dirname(glb_path))
-        
-        # This is the line that does what you want!
-        # It takes the path to the newly created model and loads it.
         self.load_model_from_file(glb_path)
         
         self.create_model_button.setEnabled(True)
         self.display_model_button.setEnabled(True)
         QMessageBox.information(self, "Success", "The model was successfully created and displayed!")
-        self.glb_box.path_label.setText(f"File created!")
-        self.glb_box.path_label.setStyleSheet("color: #2ecc71; font-weight: bold;")
+        self.glb_box.path_label.setText("File created!")
+        self.glb_box.path_label.setStyleSheet("color: #2ecc71; font-weight: bold; background: transparent;")
 
     def on_odm_error(self, message):
         self.progress_bar.setValue(0)
@@ -277,6 +284,7 @@ class GLBViewerApp(QWidget):
         self.display_model_button.setEnabled(True)
         self.save_button.setEnabled(False)
 
+    # --- Viewer loading ---
     def load_model_from_file(self, model_path):
         if not os.path.exists(model_path):
             print(f"Error: The target model file '{model_path}' was not found.")
@@ -318,6 +326,7 @@ class GLBViewerApp(QWidget):
             self.save_button.setEnabled(False)
             print(f"Error loading model: {e}")
 
+    # --- Save to DB ---
     def save_displayed_model_dialog(self):
         if not self.selected_glb_folder:
             QMessageBox.warning(self, "No Model to Save", "No GLB model has been loaded yet.")
@@ -346,6 +355,7 @@ class GLBViewerApp(QWidget):
             else:
                 QMessageBox.critical(self, "Error", "Database connection or user ID is missing. Cannot save model.")
 
+    # --- Viewer background menu ---
     def show_background_menu(self):
         menu = QMenu(self)
         
@@ -367,6 +377,7 @@ class GLBViewerApp(QWidget):
         self.viewer.set_background(color)
         self.viewer.update()
 
+    # --- Maximize viewer panel only (keeps translucent styling) ---
     def toggle_viewer_maximize(self):
         if not self.viewer_maximized:
             self.title_label.hide()
@@ -396,3 +407,6 @@ class GLBViewerApp(QWidget):
 
             self.maximize_viewer_button.setText("Maximize Viewer")
             self.viewer_maximized = False
+
+
+
